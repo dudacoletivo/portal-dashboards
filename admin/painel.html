@@ -83,6 +83,13 @@
   .grid{
     display:flex; flex-wrap:wrap; justify-content:center; gap:24px;
   }
+  .client-card.all-brands{ background:linear-gradient(160deg, #12172a, #2a3356); border-color:transparent; }
+  .client-card.all-brands h3, .client-card.all-brands .card-sub{ color:#fff; }
+  .client-card.all-brands .card-sub{ color:rgba(255,255,255,.72); }
+  .client-card.all-brands:hover{ border-color:var(--accent); }
+  .client-card.all-brands .avatar{ background:rgba(255,255,255,.12); box-shadow:none; font-size:30px; }
+  .client-card.all-brands .cta{ border-color:#fff; color:#fff; }
+  .client-card.all-brands:hover .cta{ background:#fff; color:#12172a; }
   .client-card{
     background:var(--card); border:1.5px solid transparent; border-radius:22px;
     padding:30px 26px 26px; box-shadow:var(--shadow); cursor:pointer;
@@ -194,6 +201,22 @@
 
     function renderGrid() {
       grid.innerHTML = '';
+
+      // Card especial, mesmo estilo dos de cliente, mas leva pro painel "Todas as Marcas"
+      // (dashboard real de qualquer marca, trocando rapidamente entre elas — ver
+      // admin/todas-marcas.html) em vez de abrir uma marca fixa.
+      const allCard = document.createElement('button');
+      allCard.type = 'button';
+      allCard.className = 'client-card all-brands';
+      allCard.innerHTML = `
+        <div class="avatar">🏷️</div>
+        <h3>Todas as Marcas</h3>
+        <p class="card-sub">Troque de marca e veja o dashboard completo de cada uma</p>
+        <span class="cta">Abrir →</span>
+      `;
+      allCard.addEventListener('click', () => { window.location.href = 'todas-marcas.html'; });
+      grid.appendChild(allCard);
+
       PORTAL_CLIENTS.forEach(client => {
         const card = document.createElement('button');
         card.className = 'client-card';

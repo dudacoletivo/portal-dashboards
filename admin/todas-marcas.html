@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Todas as Marcas · Painel Admin</title>
+<link rel="icon" type="image/jpeg" href="../assets/logos/agencia-coletivo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1b2430;
+    --ink-soft:#5b6675;
+    --bg:#f4f6fb;
+    --card:#ffffff;
+    --line:#e7ebf3;
+    --accent:#4f5eff;
+    --accent-soft:#eef0ff;
+    --shadow: 0 1px 2px rgba(16,38,73,.05), 0 8px 24px rgba(16,38,73,.08);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family: 'Manrope', 'Segoe UI', Candara, Optima, Arial, sans-serif;
+    background:
+      radial-gradient(560px 340px at 8% 0%, rgba(79,94,255,.06), transparent 60%),
+      radial-gradient(620px 380px at 96% 10%, rgba(200,67,61,.05), transparent 60%),
+      var(--bg);
+    color: var(--ink);
+    min-height:100vh;
+    display:flex; flex-direction:column;
+  }
+
+  .admin-badge{
+    position:fixed; top:16px; right:16px; z-index:200;
+    display:flex; align-items:center; gap:10px;
+    background:#fff; border-radius:999px; padding:8px 10px 8px 16px;
+    box-shadow:var(--shadow); font-size:12.5px; font-weight:700; color:var(--ink-soft);
+  }
+  .admin-badge span.dot{ width:7px; height:7px; border-radius:50%; background:#1E7A46; display:inline-block; }
+  .admin-badge a, .admin-badge button{
+    font-family:inherit; font-size:12.5px; font-weight:700; color:#fff; background:#221F1D;
+    border:none; padding:8px 16px; border-radius:999px; cursor:pointer; opacity:.88; transition:opacity .15s ease;
+    text-decoration:none; display:inline-flex; align-items:center;
+  }
+  .admin-badge a:hover, .admin-badge button:hover{ opacity:1; }
+
+  .wrap{ max-width:1400px; margin:0 auto; padding:24px 24px 0; width:100%; flex:1; display:flex; flex-direction:column; min-height:0; }
+
+  header.hero{ margin:40px 0 20px; text-align:center; }
+  header.hero h1{ margin:0 0 6px; font-size:30px; font-weight:800; letter-spacing:-.02em; color:#12172a; }
+  header.hero p{ margin:0; color:var(--ink-soft); font-size:14.5px; font-weight:500; }
+
+  /* ---- seletor de marca ---- */
+  .brand-bar{
+    display:flex; gap:10px; overflow-x:auto; padding:6px 4px 18px;
+    scrollbar-width:thin;
+  }
+  .brand-chip{
+    flex:0 0 auto; display:flex; align-items:center; gap:10px;
+    background:var(--card); border:2px solid transparent; border-radius:999px;
+    padding:7px 18px 7px 7px; cursor:pointer; font-family:inherit;
+    box-shadow:var(--shadow); transition:border-color .15s ease, transform .15s ease;
+    white-space:nowrap;
+  }
+  .brand-chip:hover{ transform:translateY(-2px); }
+  .brand-chip.active{ border-color:var(--chip-color, var(--accent)); background:#fff; }
+  .brand-chip .mini-avatar{
+    width:34px; height:34px; border-radius:50%; overflow:hidden; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:13px;
+    background:var(--chip-color, var(--accent));
+  }
+  .brand-chip .mini-avatar img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .brand-chip span.name{ font-size:13.5px; font-weight:800; color:#12172a; }
+  .brand-chip.active span.name{ color:var(--chip-color, var(--accent)); }
+
+  /* ---- área do dashboard embutido ---- */
+  .frame-wrap{
+    position:relative; flex:1; min-height:620px;
+    background:var(--card); border-radius:22px; box-shadow:var(--shadow);
+    overflow:hidden; margin-bottom:28px; border-top:5px solid var(--chip-color, var(--accent));
+    transition:border-color .2s ease;
+  }
+  #brandFrame{
+    width:100%; height:100%; min-height:620px; border:0; display:block;
+  }
+  .frame-loading{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:14px; background:#fff; color:var(--ink-soft); font-weight:700; font-size:13.5px;
+    transition:opacity .2s ease; pointer-events:none;
+  }
+  .frame-loading.hidden{ opacity:0; }
+  .spinner{
+    width:34px; height:34px; border-radius:50%;
+    border:3px solid var(--accent-soft); border-top-color:var(--chip-color, var(--accent));
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg);} }
+
+  footer.foot{ text-align:center; font-size:12px; color:var(--ink-soft); padding:16px; }
+
+  @media (max-width:640px){
+    header.hero h1{ font-size:24px; }
+    .frame-wrap{ min-height:70vh; }
+    #brandFrame{ min-height:70vh; }
+  }
+</style>
+</head>
+<body>
+
+<div class="admin-badge">
+  <span class="dot"></span> Modo admin
+  <a href="painel.html">← Painel admin</a>
+  <button type="button" id="adminLogoutBtn">Sair</button>
+</div>
+
+<div class="wrap">
+  <header class="hero">
+    <h1>Todas as Marcas</h1>
+    <p>Escolha a marca abaixo — o dashboard dela abre aqui do lado, com todos os filtros e gráficos de verdade.</p>
+  </header>
+
+  <div class="brand-bar" id="brandBar"></div>
+
+  <div class="frame-wrap" id="frameWrap">
+    <iframe id="brandFrame" title="Dashboard da marca selecionada"></iframe>
+    <div class="frame-loading" id="frameLoading"><div class="spinner"></div>Carregando dashboard…</div>
+  </div>
+</div>
+
+<footer class="foot">Painel administrativo · visível apenas com a senha de admin</footer>
+
+<script src="../assets/portal-config.js"></script>
+<script>
+  // Guarda de acesso: sem sessão de admin válida, volta pro login único.
+  if (!portalGetAdminSession()) {
+    window.location.replace('../index.html');
+  } else {
+    document.getElementById('adminLogoutBtn').addEventListener('click', () => {
+      portalAdminLogout();
+      window.location.href = '../index.html';
+    });
+
+    const bar = document.getElementById('brandBar');
+    const frame = document.getElementById('brandFrame');
+    const frameWrap = document.getElementById('frameWrap');
+    const loading = document.getElementById('frameLoading');
+
+    function initials(name) {
+      return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+    }
+
+    function miniAvatarHTML(client) {
+      if (!client.logo) return `<div class="mini-avatar">${initials(client.name)}</div>`;
+      return `<div class="mini-avatar"><img src="../${client.logo}" alt=""></div>`;
+    }
+
+    let current = null;
+
+    // Troca de marca: autentica no cliente certo (mesmo mecanismo do painel principal —
+    // a sessão de admin já comprova quem está entrando, não pede senha individual de novo)
+    // e aponta o iframe pro dashboard real dele. O dashboard embutido é o mesmo que a marca
+    // usa sozinha — todos os filtros de mês/corte parcial e gráficos já vêm de graça.
+    function selectBrand(client) {
+      if (current === client.slug) return;
+      current = client.slug;
+
+      document.querySelectorAll('.brand-chip').forEach(el => {
+        el.classList.toggle('active', el.dataset.slug === client.slug);
+      });
+      frameWrap.style.setProperty('--chip-color', client.color);
+      loading.classList.remove('hidden');
+
+      portalSetSession(client.slug);
+      frame.src = '../' + client.file;
+    }
+
+    frame.addEventListener('load', () => {
+      loading.classList.add('hidden');
+      // O auth-guard.js de cada dashboard injeta um botão flutuante "← Painel admin"/"Sair"
+      // (pra quando alguém abre o dashboard sozinho, fora daqui) — aqui dentro já tem os
+      // mesmos botões na barra de fora, então escondemos o de dentro pra não duplicar.
+      try {
+        const doc = frame.contentDocument;
+        doc.querySelectorAll('body > button').forEach(btn => {
+          if (/^(← Painel admin|Sair)$/.test((btn.textContent || '').trim())) btn.style.display = 'none';
+        });
+      } catch (e) { /* mesma origem sempre deveria permitir isso, mas não trava se falhar */ }
+    });
+
+    PORTAL_CLIENTS.forEach((client, i) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'brand-chip';
+      chip.dataset.slug = client.slug;
+      chip.style.setProperty('--chip-color', client.color);
+      chip.innerHTML = `${miniAvatarHTML(client)}<span class="name">${client.name}</span>`;
+      chip.addEventListener('click', () => selectBrand(client));
+      bar.appendChild(chip);
+      if (i === 0) selectBrand(client);
+    });
+  }
+</script>
+</body>
+</html>
