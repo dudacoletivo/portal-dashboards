@@ -315,7 +315,6 @@ if (!portalGetAdminSession()) {
         return { periodo: [mes, win].filter(Boolean).join(' · '), ...kpis3(list) };
       }
     },
-    'bar-do-ge': null, // definido abaixo (igual Delli)
     'spesso': {
       closed: async (doc) => {
         clickTab(doc, '[data-tab="mesfechado"]');
@@ -484,8 +483,7 @@ if (!portalGetAdminSession()) {
       }
     }
   };
-  // bar-do-ge e bubbeleh usam exatamente os mesmos seletores de Delli/Spesso (mesmo template-base).
-  BRANDS['bar-do-ge'] = BRANDS['delli'];
+  // bubbeleh usa exatamente os mesmos seletores de Delli (mesmo template-base).
   BRANDS['bubbeleh'] = BRANDS['spesso'];
 
   // Tapí não tem o indicador "liveStatusPill" (arquitetura própria, sem assets/live-status-ui.js)

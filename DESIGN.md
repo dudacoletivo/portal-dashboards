@@ -21,7 +21,6 @@ colors:
   client-garami-primary: "#221F1D"
   client-tapi-primary: "#7B131F"
   client-delli-primary: "#C1503F"
-  client-bar-do-ge-primary: "#DD6627"
 typography:
   display:
     fontFamily: "Calibri, 'Segoe UI', Candara, Optima, Arial, sans-serif"
@@ -95,7 +94,6 @@ The shell and each client dashboard each define their own small palette; only th
 - **Garami/Kimura/Ipoke Near-Black** (`#221F1D`): this client's accent; also reused in the admin shell's "sair/logout" button.
 - **Tapí Tapioca Brick Red** (`#7B131F`): Tapí's accent.
 - **Delli Jardim Terracotta** (`#C1503F`): Delli's accent.
-- **Bar do Ge Burnt Orange** (`#DD6627`): Bar do Ge's accent.
 
 **The One Accent Per Client Rule.** Each dashboard has exactly one primary brand color (from `assets/portal-config.js`), used for headers, active states, and primary actions. A dashboard may add 2-4 named secondary colors for its own categories (e.g. Cumbuca's teal for "Cumbuca Brasileira", red for "Wraps") — those are that dashboard's own business taxonomy, not shared system colors.
 

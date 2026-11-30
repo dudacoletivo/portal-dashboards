@@ -59,14 +59,6 @@ const PORTAL_CLIENTS = [
     passwordHash: '11ce08b0afaaf3967c3fe3e7563f9cb50856d9002f0178684ea5d4b9238d680b'
   },
   {
-    slug: 'bar-do-ge',
-    name: 'Bar do Ge',
-    file: 'clientes/bar-do-ge.html',
-    color: '#DD6627',
-    logo: 'assets/logos/bar-do-ge.jpg',
-    passwordHash: '26c3ae90f32c2b6c99da473c9f26559974a73c697406c3c5e6779e34d9ebd931'
-  },
-  {
     slug: 'bubbeleh',
     name: 'Bubbeleh',
     file: 'clientes/bubbeleh.html',
