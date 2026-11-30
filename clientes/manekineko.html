@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Manekineko · Dashboard de Performance</title>
+<link rel="icon" type="image/png" href="../assets/logos/manekineko.png">
+<script src="../assets/portal-config.js"></script>
+<script src="../assets/auth-guard.js" data-client="manekineko"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --teal-deep:#062a31;
+    --teal:#093F49;
+    --teal-mid:#135763;
+    --terra:#D18C6C;
+    --terra-soft:#FBEDE5;
+    --bg:#F6F4F0;
+    --card:#FFFFFF;
+    --ink:#20201D;
+    --ink-soft:#5c5a55;
+    --line:#E6E1D8;
+    --good:#1c8a53;
+    --good-bg:#e7f6ee;
+    --bad:#c8433d;
+    --bad-bg:#fbeaea;
+    --neutral:#8a6d1a;
+    --neutral-bg:#faf3e0;
+    --radius-lg:20px;
+    --radius-md:14px;
+    --radius-sm:9px;
+    --shadow: 0 1px 2px rgba(6,42,49,.05), 0 10px 26px -16px rgba(6,42,49,.25);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Manrope','Segoe UI',Arial,sans-serif;
+    background:
+      radial-gradient(1100px 420px at 95% -10%, var(--terra-soft) 0%, transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    min-height:100vh;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:26px 26px 70px;}
+
+  #js-fallback-banner, noscript div{
+    max-width:900px;margin:20px auto;padding:18px 22px;border:1px solid #EAD9A9;
+    background:#FBF0DA;color:#6b4b00;border-radius:14px;font-family:'Manrope',sans-serif;
+    font-size:.95rem;line-height:1.5;
+  }
+
+  header{
+    display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;
+    padding:20px 26px;
+    background:linear-gradient(120deg, var(--teal-deep) 0%, var(--teal) 55%, var(--teal-mid) 100%);
+    border-radius:var(--radius-lg);box-shadow:var(--shadow);margin-bottom:16px;position:relative;overflow:hidden;
+  }
+  header::after{content:"";position:absolute;right:-60px;top:-90px;width:260px;height:260px;
+    background:radial-gradient(circle, rgba(209,140,108,.20) 0%, transparent 70%);}
+  .brand{display:flex;align-items:center;gap:16px;}
+  .brand img{height:52px;width:52px;border-radius:13px;object-fit:cover;background:#fff;
+    box-shadow:0 2px 8px rgba(0,0,0,.2);}
+  .brand-text h1{color:#fff;font-size:20px;margin:0 0 2px;font-weight:800;letter-spacing:.2px;}
+  .brand-text p{color:rgba(255,255,255,.92);margin:0;font-size:12.5px;}
+  .header-meta{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;align-items:center;}
+  .pill{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3);
+    padding:7px 14px;border-radius:999px;font-size:12px;font-weight:700;}
+  select{
+    font-family:inherit;font-size:.85rem;padding:9px 14px;border-radius:999px;
+    border:1px solid var(--line);background:#FBFAF7;color:var(--ink);font-weight:700;cursor:pointer;
+  }
+  .header-meta select{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.35);}
+  .header-meta select option{color:#111;}
+  .btn{
+    font-family:inherit;font-weight:800;font-size:.8rem;border-radius:999px;
+    border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;padding:9px 16px;
+    cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  }
+  .btn:hover{background:rgba(255,255,255,.22);}
+
+  nav.tabs{
+    display:flex;gap:6px;background:var(--card);padding:6px;border-radius:999px;border:1px solid var(--line);
+    width:fit-content;box-shadow:0 1px 2px rgba(0,0,0,.03);flex-wrap:wrap;margin-bottom:18px;
+  }
+  nav.tabs button{
+    border:none;background:transparent;padding:10px 18px;border-radius:999px;font-family:inherit;
+    font-size:.86rem;font-weight:700;color:var(--ink-soft);cursor:pointer;transition:.15s;
+  }
+  nav.tabs button.active{background:var(--teal);color:#fff;}
+  nav.tabs button:not(.active):hover{background:var(--terra-soft);}
+
+  .panel{display:none;}
+  .panel.active{display:block;animation:fade .22s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);} to{opacity:1;transform:none;}}
+
+  .card{background:var(--card);border-radius:var(--radius-md);border:1px solid var(--line);
+    padding:20px 22px;box-shadow:var(--shadow);}
+  .card + .card{margin-top:16px;}
+  .card h2{margin:0 0 4px;font-size:1.05rem;color:var(--teal);}
+  .card .sub{color:var(--ink-soft);font-size:.82rem;margin:0 0 14px;}
+
+  .filterbar{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;margin-bottom:16px;
+    padding-bottom:16px;border-bottom:1px solid var(--line);}
+  .filtergroup label.title{display:block;font-size:.7rem;font-weight:800;text-transform:uppercase;
+    letter-spacing:.5px;color:var(--ink-soft);margin-bottom:8px;}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;flex-wrap:wrap;}
+  .seg button{border:none;background:#FBFAF7;padding:8px 15px;font-family:inherit;font-weight:700;
+    font-size:.78rem;cursor:pointer;color:var(--ink-soft);white-space:nowrap;}
+  .seg button.on{background:var(--teal);color:#fff;}
+
+  .kpirow{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:6px;}
+  .kpi{border:1.5px solid var(--line);border-radius:var(--radius-sm);padding:14px 16px;background:#FBFAF7;
+    position:relative;overflow:hidden;}
+  .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--teal);}
+  .kpi .lbl{font-size:.68rem;font-weight:800;text-transform:uppercase;color:var(--ink-soft);letter-spacing:.4px;}
+  .kpi .val{font-size:1.32rem;font-weight:800;margin-top:4px;color:var(--teal-deep);}
+  .kpi .delta{font-size:.76rem;font-weight:700;margin-top:3px;display:inline-flex;align-items:center;gap:3px;
+    padding:2px 8px;border-radius:999px;}
+  .delta.up{color:var(--good);background:var(--good-bg);}
+  .delta.down{color:var(--bad);background:var(--bad-bg);}
+  .delta.flat{color:var(--neutral);background:var(--neutral-bg);}
+
+  .grid2{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;}
+  @media (max-width:900px){.grid2{grid-template-columns:1fr;}}
+  .chartbox{width:100%;overflow:visible;}
+  .chartbox svg{width:100%;height:auto;display:block;font-family:'Manrope',sans-serif;}
+
+  table{width:100%;border-collapse:collapse;font-size:.85rem;}
+  thead th{text-align:left;font-size:.68rem;text-transform:uppercase;letter-spacing:.4px;
+    color:var(--ink-soft);border-bottom:2px solid var(--line);padding:8px 10px;white-space:nowrap;}
+  tbody td{padding:8px 10px;border-bottom:1px solid var(--line);}
+  tbody tr:hover{background:#FBF8F2;}
+  .table-scroll{overflow-x:auto;}
+  .tag{display:inline-block;font-size:.66rem;font-weight:800;padding:2px 8px;border-radius:999px;
+    background:var(--terra-soft);color:#8a4f30;}
+  .tag.rede{background:#EDE7DA;color:#6b5a2e;}
+
+  .note{padding:11px 15px;border-radius:var(--radius-sm);font-size:.8rem;line-height:1.45;
+    background:var(--neutral-bg);border:1px solid #EAD9A9;color:#6b4b00;margin-bottom:14px;}
+
+  footer.foot{margin-top:26px;text-align:center;color:var(--ink-soft);font-size:.78rem;}
+  .empty-state{padding:30px;text-align:center;color:var(--ink-soft);font-size:.9rem;}
+</style>
+</head>
+<body>
+<div id="js-fallback-banner">
+  <b>⚠️ Este visualizador não está executando o painel.</b><br>
+  Você está vendo esta mensagem porque o app onde abriu este arquivo exibe o HTML mas não roda o
+  JavaScript. Abra o arquivo diretamente no navegador, ou use o link do painel se você recebeu um.
+</div>
+<noscript><div><b>Este painel precisa de JavaScript para funcionar.</b> Abra o arquivo diretamente
+no navegador (Safari/Chrome).</div></noscript>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <img src="../assets/logos/manekineko.png" alt="Logo Manekineko">
+      <div class="brand-text">
+        <h1>Manekineko · Dashboard de Performance</h1>
+        <p>iFood — Barra da Tijuca &amp; Zona Sul</p>
+      </div>
+    </div>
+    <div class="header-meta">
+      <select id="storeSelect"></select>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="fechado">Mês Fechado</button>
+    <button class="tab-btn" data-tab="parcial">Parcial</button>
+    <button class="tab-btn" data-tab="cancelamentos">Cancelamentos</button>
+    <button class="tab-btn" data-tab="itens">Itens Cancelados</button>
+  </nav>
+
+  <!-- MÊS FECHADO -->
+  <section class="panel active" id="panel-fechado">
+    <div class="card">
+      <h2>Mês Fechado</h2>
+      <p class="sub">Resultado consolidado do mês, para a loja ou o corte da rede selecionado no topo.</p>
+      <div class="filterbar">
+        <div class="filtergroup">
+          <label class="title">Mês</label>
+          <div class="seg" id="fechado-month-seg"></div>
+        </div>
+      </div>
+      <div class="kpirow" id="fechado-kpis"></div>
+    </div>
+    <div class="card">
+      <div class="grid2">
+        <div>
+          <h2>Evolução de GMV</h2>
+          <p class="sub">Todos os meses fechados disponíveis.</p>
+          <div class="chartbox" id="fechado-line"></div>
+        </div>
+        <div>
+          <h2>Barra da Tijuca × Zona Sul</h2>
+          <p class="sub">GMV do mês selecionado, por loja.</p>
+          <div class="chartbox" id="fechado-bar"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PARCIAL -->
+  <section class="panel" id="panel-parcial">
+    <div class="card">
+      <h2>Parcial do Mês</h2>
+      <p class="sub">Acompanhamento do mês em andamento por corte de dias.</p>
+      <div class="filterbar">
+        <div class="filtergroup">
+          <label class="title">Mês</label>
+          <div class="seg" id="parcial-month-seg"></div>
+        </div>
+        <div class="filtergroup">
+          <label class="title">Corte</label>
+          <div class="seg" id="parcial-period-seg"></div>
+        </div>
+      </div>
+      <div class="kpirow" id="parcial-kpis"></div>
+    </div>
+  </section>
+
+  <!-- CANCELAMENTOS -->
+  <section class="panel" id="panel-cancelamentos">
+    <div class="card">
+      <h2>Cancelamentos</h2>
+      <p class="sub">Cancelamentos e taxa por mês, loja e motivo.</p>
+      <div class="filterbar">
+        <div class="filtergroup">
+          <label class="title">Mês</label>
+          <div class="seg" id="cancel-month-seg"></div>
+        </div>
+      </div>
+      <div class="kpirow" id="cancel-kpis"></div>
+    </div>
+    <div class="card">
+      <h2>Detalhe por loja</h2>
+      <div class="table-scroll">
+        <table id="cancel-detalhe-table"></table>
+      </div>
+    </div>
+    <div class="card" id="cancel-motivos-card">
+      <h2>Motivos de cancelamento</h2>
+      <p class="sub" id="cancel-motivos-sub"></p>
+      <div class="table-scroll">
+        <table id="cancel-motivos-table"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ITENS CANCELADOS -->
+  <section class="panel" id="panel-itens">
+    <div class="card">
+      <h2>Itens Cancelados</h2>
+      <p class="sub">Itens afetados por cancelamentos totais ou parciais.</p>
+      <div class="filterbar">
+        <div class="filtergroup">
+          <label class="title">Loja</label>
+          <div class="seg" id="itens-store-seg"></div>
+        </div>
+        <div class="filtergroup">
+          <label class="title">Mês</label>
+          <div class="seg" id="itens-month-seg"></div>
+        </div>
+      </div>
+      <div class="kpirow" id="itens-kpis"></div>
+    </div>
+    <div class="card">
+      <div class="grid2">
+        <div>
+          <h2>Itens mais afetados</h2>
+          <div class="chartbox" id="itens-bar"></div>
+        </div>
+        <div>
+          <h2>Total × Parcial</h2>
+          <div class="chartbox" id="itens-tipo-bar"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Detalhe</h2>
+      <div class="table-scroll">
+        <table id="itens-table"></table>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">Dados sincronizados da planilha "Manekineko — Performance iFood Nov25-Nov26".</footer>
+</div>
+
+<script src="../assets/sheets-sync.js"></script>
+<script src="../assets/live-status-ui.js"></script>
+<script>
+window.__MANEKINEKO_SNAPSHOT__ = {"DATA":{"barra":{"7d":{"novembro25":{"vendas":156,"gmv":20499.43,"tm":131.41,"novos":40,"recorrentes":116,"recuperados":0,"visitas":1485,"conversao":10.5,"budget":4.7,"investLoja":970.74,"ads":null,"promo":970.74,"subifood":2496.79,"roi":20.12,"cpo":6.22,"avaliacao":null},"dezembro25":{"vendas":420,"gmv":58086.82,"tm":138.3,"novos":76,"recorrentes":344,"recuperados":0,"visitas":1667,"conversao":25.2,"budget":4.1,"investLoja":2406.37,"ads":null,"promo":2406.37,"subifood":3866.86,"roi":23.14,"cpo":5.73,"avaliacao":null},"janeiro":{"vendas":390,"gmv":54728.7,"tm":140.33,"novos":99,"recorrentes":291,"recuperados":0,"visitas":1654,"conversao":23.6,"budget":3.9,"investLoja":2125.09,"ads":null,"promo":2125.09,"subifood":2125.98,"roi":24.75,"cpo":5.45,"avaliacao":null},"fevereiro":{"vendas":398,"gmv":55677.5,"tm":139.89,"novos":75,"recorrentes":323,"recuperados":0,"visitas":1424,"conversao":27.9,"budget":3.6,"investLoja":2028.13,"ads":null,"promo":2028.13,"subifood":2447.84,"roi":26.45,"cpo":5.1,"avaliacao":null},"marco":{"vendas":482,"gmv":61180.65,"tm":126.93,"novos":116,"recorrentes":366,"recuperados":0,"visitas":1826,"conversao":26.4,"budget":4.5,"investLoja":2751.36,"ads":null,"promo":2751.36,"subifood":3218.51,"roi":21.24,"cpo":5.71,"avaliacao":null},"abril":{"vendas":460,"gmv":63563.24,"tm":138.18,"novos":102,"recorrentes":358,"recuperados":0,"visitas":1842,"conversao":25,"budget":3.9,"investLoja":2464.29,"ads":null,"promo":2464.29,"subifood":2977.45,"roi":24.79,"cpo":5.36,"avaliacao":null},"maio":{"vendas":432,"gmv":54027.42,"tm":125.06,"novos":96,"recorrentes":336,"recuperados":0,"visitas":1861,"conversao":23.2,"budget":4.4,"investLoja":2370.3,"ads":null,"promo":2370.3,"subifood":3153.73,"roi":21.79,"cpo":5.49,"avaliacao":null},"junho":{"vendas":460,"gmv":63948.78,"tm":139.02,"novos":101,"recorrentes":359,"recuperados":0,"visitas":2030,"conversao":22.7,"budget":3.8,"investLoja":2454.19,"ads":null,"promo":2454.19,"subifood":3352.81,"roi":25.06,"cpo":5.34,"avaliacao":null},"julho":{"vendas":430,"gmv":62411.33,"tm":145.14,"novos":68,"recorrentes":362,"recuperados":0,"visitas":1608,"conversao":26.7,"budget":3.6,"investLoja":2245.13,"ads":null,"promo":2245.13,"subifood":3250.48,"roi":26.8,"cpo":5.22,"avaliacao":null},"agosto":{"vendas":408,"gmv":59681.48,"tm":146.28,"novos":62,"recorrentes":346,"recuperados":0,"visitas":1553,"conversao":26.3,"budget":3.8,"investLoja":2254.52,"ads":null,"promo":2254.52,"subifood":2771.3,"roi":25.47,"cpo":5.53,"avaliacao":null},"setembro":{"vendas":445,"gmv":66004.59,"tm":148.32,"novos":78,"recorrentes":367,"recuperados":0,"visitas":1860,"conversao":23.9,"budget":3.3,"investLoja":2160.55,"ads":null,"promo":2160.55,"subifood":3148.49,"roi":29.55,"cpo":4.86,"avaliacao":null},"outubro":{"vendas":391,"gmv":57376.23,"tm":146.74,"novos":56,"recorrentes":335,"recuperados":0,"visitas":1653,"conversao":23.7,"budget":3.6,"investLoja":2058.32,"ads":null,"promo":2058.32,"subifood":2516.58,"roi":26.88,"cpo":5.26,"avaliacao":null},"novembro":{"vendas":439,"gmv":64919.47,"tm":147.88,"novos":86,"recorrentes":353,"recuperados":0,"visitas":1740,"conversao":25.2,"budget":3.6,"investLoja":2362.77,"ads":null,"promo":2362.77,"subifood":2930.27,"roi":26.48,"cpo":5.38,"avaliacao":null}},"14d":{"novembro25":{"vendas":638,"gmv":84959.23,"tm":133.16,"novos":162,"recorrentes":476,"recuperados":0,"visitas":3200,"conversao":19.9,"budget":4.7,"investLoja":3970.06,"ads":null,"promo":3970.06,"subifood":10211.24,"roi":20.4,"cpo":6.22,"avaliacao":null},"dezembro25":{"vendas":854,"gmv":117204.63,"tm":137.24,"novos":177,"recorrentes":677,"recuperados":0,"visitas":3459,"conversao":24.7,"budget":4.2,"investLoja":4892.96,"ads":null,"promo":4892.96,"subifood":7862.62,"roi":22.95,"cpo":5.73,"avaliacao":null},"janeiro":{"vendas":797,"gmv":106909.86,"tm":134.14,"novos":187,"recorrentes":610,"recuperados":0,"visitas":3122,"conversao":25.5,"budget":4.1,"investLoja":4342.81,"ads":null,"promo":4342.81,"subifood":4344.63,"roi":23.62,"cpo":5.45,"avaliacao":null},"fevereiro":{"vendas":867,"gmv":114466.51,"tm":132.03,"novos":185,"recorrentes":682,"recuperados":0,"visitas":3067,"conversao":28.3,"budget":3.9,"investLoja":4418.07,"ads":null,"promo":4418.07,"subifood":5332.36,"roi":24.91,"cpo":5.1,"avaliacao":null},"marco":{"vendas":960,"gmv":122479.08,"tm":127.58,"novos":234,"recorrentes":726,"recuperados":0,"visitas":3641,"conversao":26.4,"budget":4.5,"investLoja":5479.89,"ads":null,"promo":5479.89,"subifood":6410.32,"roi":21.35,"cpo":5.71,"avaliacao":null},"abril":{"vendas":926,"gmv":122753.89,"tm":132.56,"novos":207,"recorrentes":719,"recuperados":0,"visitas":3688,"conversao":25.1,"budget":4,"investLoja":4960.73,"ads":null,"promo":4960.73,"subifood":5993.73,"roi":23.75,"cpo":5.36,"avaliacao":null},"maio":{"vendas":858,"gmv":113491.37,"tm":132.27,"novos":179,"recorrentes":679,"recuperados":0,"visitas":3490,"conversao":24.6,"budget":4.1,"investLoja":4707.69,"ads":null,"promo":4707.69,"subifood":6263.65,"roi":23.11,"cpo":5.49,"avaliacao":null},"junho":{"vendas":904,"gmv":127478.08,"tm":141.02,"novos":203,"recorrentes":701,"recuperados":0,"visitas":3976,"conversao":22.7,"budget":3.8,"investLoja":4823.01,"ads":null,"promo":4823.01,"subifood":6589,"roi":25.43,"cpo":5.34,"avaliacao":null},"julho":{"vendas":805,"gmv":114344.64,"tm":142.04,"novos":128,"recorrentes":677,"recuperados":0,"visitas":3073,"conversao":26.2,"budget":3.7,"investLoja":4203.1,"ads":null,"promo":4203.1,"subifood":6085.2,"roi":26.2,"cpo":5.22,"avaliacao":null},"agosto":{"vendas":841,"gmv":121803.8,"tm":144.83,"novos":123,"recorrentes":718,"recuperados":0,"visitas":3172,"conversao":26.5,"budget":3.8,"investLoja":4647.19,"ads":null,"promo":4647.19,"subifood":5712.41,"roi":25.21,"cpo":5.53,"avaliacao":null},"setembro":{"vendas":848,"gmv":123287,"tm":145.39,"novos":158,"recorrentes":690,"recuperados":0,"visitas":3576,"conversao":23.7,"budget":3.3,"investLoja":4117.18,"ads":null,"promo":4117.18,"subifood":5999.82,"roi":28.94,"cpo":4.86,"avaliacao":null},"outubro":{"vendas":787,"gmv":120428.19,"tm":153.02,"novos":119,"recorrentes":668,"recuperados":0,"visitas":3254,"conversao":24.2,"budget":3.4,"investLoja":4142.97,"ads":null,"promo":4142.97,"subifood":5065.33,"roi":28.07,"cpo":5.26,"avaliacao":null},"novembro":{"vendas":882,"gmv":126167.95,"tm":143.05,"novos":168,"recorrentes":714,"recuperados":0,"visitas":3376,"conversao":26.1,"budget":3.8,"investLoja":4747.06,"ads":null,"promo":4747.06,"subifood":5887.25,"roi":25.58,"cpo":5.38,"avaliacao":null}},"21d":{"novembro25":{"vendas":1086,"gmv":150691.97,"tm":138.76,"novos":257,"recorrentes":829,"recuperados":0,"visitas":5049,"conversao":21.5,"budget":4.5,"investLoja":6757.81,"ads":null,"promo":6757.81,"subifood":17381.52,"roi":21.3,"cpo":6.22,"avaliacao":null},"dezembro25":{"vendas":1311,"gmv":178929.27,"tm":136.48,"novos":283,"recorrentes":1028,"recuperados":0,"visitas":5097,"conversao":25.7,"budget":4.2,"investLoja":7511.32,"ads":null,"promo":7511.32,"subifood":12070.13,"roi":22.82,"cpo":5.73,"avaliacao":null},"janeiro":{"vendas":1120,"gmv":152383.01,"tm":136.06,"novos":238,"recorrentes":882,"recuperados":0,"visitas":4374,"conversao":25.6,"budget":4,"investLoja":6102.81,"ads":null,"promo":6102.81,"subifood":6105.38,"roi":23.97,"cpo":5.45,"avaliacao":null},"fevereiro":{"vendas":1378,"gmv":181871.29,"tm":131.98,"novos":328,"recorrentes":1050,"recuperados":0,"visitas":5149,"conversao":26.8,"budget":3.9,"investLoja":7022.03,"ads":null,"promo":7022.03,"subifood":8475.19,"roi":24.9,"cpo":5.1,"avaliacao":null},"marco":{"vendas":1448,"gmv":181608.94,"tm":125.42,"novos":350,"recorrentes":1098,"recuperados":0,"visitas":5395,"conversao":26.8,"budget":4.6,"investLoja":8265.5,"ads":null,"promo":8265.5,"subifood":9668.9,"roi":20.97,"cpo":5.71,"avaliacao":null},"abril":{"vendas":1418,"gmv":192914.37,"tm":136.05,"novos":315,"recorrentes":1103,"recuperados":0,"visitas":5651,"conversao":25.1,"budget":3.9,"investLoja":7596.45,"ads":null,"promo":7596.45,"subifood":9178.3,"roi":24.4,"cpo":5.36,"avaliacao":null},"maio":{"vendas":1357,"gmv":175112.2,"tm":129.04,"novos":282,"recorrentes":1075,"recuperados":0,"visitas":5219,"conversao":26,"budget":4.3,"investLoja":7445.61,"ads":null,"promo":7445.61,"subifood":9906.5,"roi":22.52,"cpo":5.49,"avaliacao":null},"junho":{"vendas":1293,"gmv":181088.82,"tm":140.05,"novos":276,"recorrentes":1017,"recuperados":0,"visitas":5402,"conversao":23.9,"budget":3.8,"investLoja":6898.4,"ads":null,"promo":6898.4,"subifood":9424.31,"roi":25.25,"cpo":5.34,"avaliacao":null},"julho":{"vendas":1162,"gmv":167422.62,"tm":144.08,"novos":190,"recorrentes":972,"recuperados":0,"visitas":4426,"conversao":26.3,"budget":3.6,"investLoja":6067.08,"ads":null,"promo":6067.08,"subifood":8783.85,"roi":26.6,"cpo":5.22,"avaliacao":null},"agosto":{"vendas":1253,"gmv":181494.19,"tm":144.85,"novos":194,"recorrentes":1059,"recuperados":0,"visitas":4754,"conversao":26.4,"budget":3.8,"investLoja":6923.81,"ads":null,"promo":6923.81,"subifood":8510.88,"roi":25.21,"cpo":5.53,"avaliacao":null},"setembro":{"vendas":1244,"gmv":181958.41,"tm":146.27,"novos":216,"recorrentes":1028,"recuperados":0,"visitas":5090,"conversao":24.4,"budget":3.3,"investLoja":6039.83,"ads":null,"promo":6039.83,"subifood":8801.63,"roi":29.13,"cpo":4.86,"avaliacao":null},"outubro":{"vendas":1267,"gmv":193683,"tm":152.87,"novos":217,"recorrentes":1050,"recuperados":0,"visitas":4902,"conversao":25.8,"budget":3.4,"investLoja":6669.81,"ads":null,"promo":6669.81,"subifood":8154.74,"roi":28.04,"cpo":5.26,"avaliacao":null},"novembro":{"vendas":1433,"gmv":206861.06,"tm":144.36,"novos":278,"recorrentes":1155,"recuperados":0,"visitas":5136,"conversao":27.9,"budget":3.7,"investLoja":7712.63,"ads":null,"promo":7712.63,"subifood":9565.11,"roi":25.82,"cpo":5.38,"avaliacao":null}},"28d":{},"closed":{"novembro25":{"vendas":1660,"gmv":236927.84,"tm":142.73,"novos":374,"recorrentes":1286,"recuperados":0,"visitas":7348,"conversao":22.6,"budget":4.9,"investLoja":10329.62,"ads":1362.03,"promo":11691.650000000001,"subifood":26568.44,"roi":19.26,"cpo":7.04,"avaliacao":null},"dezembro25":{"vendas":1811,"gmv":249737.24,"tm":137.9,"novos":412,"recorrentes":1399,"recuperados":0,"visitas":7236,"conversao":25,"budget":4.7,"investLoja":10376.05,"ads":1391.7,"promo":11767.75,"subifood":16673.54,"roi":20.22,"cpo":6.5,"avaliacao":4.76},"janeiro":{"vendas":1651,"gmv":226029.97,"tm":136.9,"novos":332,"recorrentes":1319,"recuperados":0,"visitas":6343,"conversao":26,"budget":4.6,"investLoja":8996.2,"ads":1391.67,"promo":10387.87,"subifood":8999.98,"roi":20.76,"cpo":6.29,"avaliacao":4.69},"fevereiro":{"vendas":1870,"gmv":244512.27,"tm":130.76,"novos":447,"recorrentes":1423,"recuperados":0,"visitas":6842,"conversao":27.3,"budget":4.4,"investLoja":9529.17,"ads":1257.07,"promo":10786.24,"subifood":11501.16,"roi":21.67,"cpo":5.77,"avaliacao":4.7},"marco":{"vendas":2136,"gmv":266107.53,"tm":124.58,"novos":510,"recorrentes":1626,"recuperados":0,"visitas":7992,"conversao":26.7,"budget":5.2,"investLoja":12192.76,"ads":1526.48,"promo":13719.24,"subifood":14262.96,"roi":18.4,"cpo":6.42,"avaliacao":4.63},"abril":{"vendas":1973,"gmv":262919.56,"tm":133.26,"novos":424,"recorrentes":1549,"recuperados":0,"visitas":8017,"conversao":24.6,"budget":4.8,"investLoja":10569.67,"ads":2142.8,"promo":12712.470000000001,"subifood":12770.65,"roi":19.68,"cpo":6.44,"avaliacao":4.63},"maio":{"vendas":2057,"gmv":272127.95,"tm":132.29,"novos":451,"recorrentes":1606,"recuperados":0,"visitas":7886,"conversao":26.1,"budget":5,"investLoja":11286.38,"ads":2325,"promo":13611.38,"subifood":15016.71,"roi":18.99,"cpo":6.62,"avaliacao":4.68},"junho":{"vendas":1826,"gmv":254562.41,"tm":139.41,"novos":397,"recorrentes":1429,"recuperados":0,"visitas":7408,"conversao":24.6,"budget":4.7,"investLoja":9742.06,"ads":2250,"promo":11992.06,"subifood":13309.19,"roi":20.23,"cpo":6.57,"avaliacao":4.73},"julho":{"vendas":1763,"gmv":256472.02,"tm":145.47,"novos":300,"recorrentes":1463,"recuperados":0,"visitas":6609,"conversao":26.7,"budget":4.5,"investLoja":9205.04,"ads":2325,"promo":11530.04,"subifood":13326.96,"roi":21.24,"cpo":6.54,"avaliacao":4.71},"agosto":{"vendas":1843,"gmv":270912.72,"tm":147,"novos":288,"recorrentes":1555,"recuperados":0,"visitas":7006,"conversao":26.3,"budget":4.6,"investLoja":10184.03,"ads":2325,"promo":12509.03,"subifood":12518.39,"roi":20.66,"cpo":6.79,"avaliacao":4.55},"setembro":{"vendas":1780,"gmv":256145.33,"tm":143.9,"novos":306,"recorrentes":1474,"recuperados":0,"visitas":7145,"conversao":24.9,"budget":4.3,"investLoja":8642.2,"ads":2250,"promo":10892.2,"subifood":12593.97,"roi":22.52,"cpo":6.12,"avaliacao":4.72},"outubro":{"vendas":1974,"gmv":301930.34,"tm":152.95,"novos":338,"recorrentes":1636,"recuperados":0,"visitas":7379,"conversao":26.8,"budget":4.2,"investLoja":10391.64,"ads":2325,"promo":12716.64,"subifood":12705.17,"roi":22.74,"cpo":6.44,"avaliacao":4.71},"novembro":{"vendas":2044,"gmv":293945.11,"tm":143.81,"novos":413,"recorrentes":1631,"recuperados":0,"visitas":7234,"conversao":28.3,"budget":3.7,"investLoja":11001.13,"ads":null,"promo":11001.13,"subifood":13643.46,"roi":25.72,"cpo":5.38,"avaliacao":4.62}}},"zonasul":{"7d":{"novembro25":{"vendas":267,"gmv":30749.13,"tm":115.17,"novos":56,"recorrentes":211,"recuperados":0,"visitas":2445,"conversao":10.9,"budget":7.1,"investLoja":2190.36,"ads":null,"promo":2190.36,"subifood":2804,"roi":13.04,"cpo":8.2,"avaliacao":null},"dezembro25":{"vendas":755,"gmv":81213.3,"tm":107.57,"novos":178,"recorrentes":577,"recuperados":0,"visitas":2857,"conversao":26.4,"budget":8.1,"investLoja":6540.71,"ads":null,"promo":6540.71,"subifood":5052.81,"roi":11.42,"cpo":8.66,"avaliacao":null},"janeiro":{"vendas":764,"gmv":84090.38,"tm":110.07,"novos":211,"recorrentes":553,"recuperados":0,"visitas":3309,"conversao":23.1,"budget":8.8,"investLoja":7389.76,"ads":null,"promo":7389.76,"subifood":4316.9,"roi":10.38,"cpo":9.67,"avaliacao":null},"fevereiro":{"vendas":778,"gmv":79842.5,"tm":102.63,"novos":185,"recorrentes":593,"recuperados":0,"visitas":2881,"conversao":27,"budget":10,"investLoja":7976.91,"ads":null,"promo":7976.91,"subifood":4644.89,"roi":9.01,"cpo":10.25,"avaliacao":null},"marco":{"vendas":769,"gmv":74900.16,"tm":97.4,"novos":222,"recorrentes":547,"recuperados":0,"visitas":2984,"conversao":25.8,"budget":10.6,"investLoja":7926.34,"ads":null,"promo":7926.34,"subifood":4715.86,"roi":8.45,"cpo":10.31,"avaliacao":null},"abril":{"vendas":728,"gmv":83781.29,"tm":115.08,"novos":164,"recorrentes":564,"recuperados":0,"visitas":3177,"conversao":22.9,"budget":9,"investLoja":7562.34,"ads":null,"promo":7562.34,"subifood":4081.11,"roi":10.08,"cpo":10.39,"avaliacao":null},"maio":{"vendas":669,"gmv":75736.61,"tm":113.21,"novos":162,"recorrentes":507,"recuperados":0,"visitas":2900,"conversao":23.1,"budget":8.9,"investLoja":6711.63,"ads":null,"promo":6711.63,"subifood":3660.06,"roi":10.28,"cpo":10.03,"avaliacao":null},"junho":{"vendas":644,"gmv":78287.16,"tm":121.56,"novos":144,"recorrentes":500,"recuperados":0,"visitas":2887,"conversao":22.3,"budget":5.2,"investLoja":4070.2,"ads":null,"promo":4070.2,"subifood":3197.64,"roi":18.23,"cpo":6.32,"avaliacao":null},"julho":{"vendas":634,"gmv":78022.11,"tm":123.06,"novos":107,"recorrentes":527,"recuperados":0,"visitas":2490,"conversao":25.5,"budget":6.5,"investLoja":5065.28,"ads":null,"promo":5065.28,"subifood":3118.62,"roi":14.4,"cpo":7.99,"avaliacao":null},"agosto":{"vendas":687,"gmv":80792.26,"tm":117.6,"novos":123,"recorrentes":564,"recuperados":0,"visitas":2576,"conversao":26.7,"budget":7.7,"investLoja":6217.04,"ads":null,"promo":6217.04,"subifood":3023.98,"roi":12,"cpo":9.05,"avaliacao":null},"setembro":{"vendas":740,"gmv":89973.17,"tm":121.59,"novos":161,"recorrentes":579,"recuperados":0,"visitas":3264,"conversao":22.7,"budget":5,"investLoja":4468.55,"ads":null,"promo":4468.55,"subifood":6709.59,"roi":19.13,"cpo":6.04,"avaliacao":null},"outubro":{"vendas":771,"gmv":95452.52,"tm":123.8,"novos":142,"recorrentes":629,"recuperados":0,"visitas":2905,"conversao":26.5,"budget":5,"investLoja":4819.46,"ads":null,"promo":4819.46,"subifood":6876.89,"roi":18.81,"cpo":6.25,"avaliacao":null},"novembro":{"vendas":778,"gmv":101196.41,"tm":130.07,"novos":169,"recorrentes":609,"recuperados":0,"visitas":3419,"conversao":22.8,"budget":4.8,"investLoja":4869.95,"ads":null,"promo":4869.95,"subifood":6736.25,"roi":19.78,"cpo":6.26,"avaliacao":null}},"14d":{"novembro25":{"vendas":1123,"gmv":126134.9,"tm":112.32,"novos":234,"recorrentes":889,"recuperados":0,"visitas":5099,"conversao":22,"budget":7.3,"investLoja":9212.66,"ads":null,"promo":9212.66,"subifood":11793.58,"roi":12.69,"cpo":8.2,"avaliacao":null},"dezembro25":{"vendas":1515,"gmv":166838.13,"tm":110.12,"novos":341,"recorrentes":1174,"recuperados":0,"visitas":5565,"conversao":27.2,"budget":7.9,"investLoja":13124.74,"ads":null,"promo":13124.74,"subifood":10139.08,"roi":11.71,"cpo":8.66,"avaliacao":null},"janeiro":{"vendas":1545,"gmv":168813.96,"tm":109.26,"novos":406,"recorrentes":1139,"recuperados":0,"visitas":6124,"conversao":25.2,"budget":8.9,"investLoja":14943.94,"ads":null,"promo":14943.94,"subifood":8729.87,"roi":10.3,"cpo":9.67,"avaliacao":null},"fevereiro":{"vendas":1443,"gmv":143533.02,"tm":99.47,"novos":359,"recorrentes":1084,"recuperados":0,"visitas":5511,"conversao":26.2,"budget":10.3,"investLoja":14795.23,"ads":null,"promo":14795.23,"subifood":8615.14,"roi":8.7,"cpo":10.25,"avaliacao":null},"marco":{"vendas":1592,"gmv":151608.88,"tm":95.23,"novos":455,"recorrentes":1137,"recuperados":0,"visitas":6160,"conversao":25.8,"budget":10.8,"investLoja":16409.27,"ads":null,"promo":16409.27,"subifood":9762.88,"roi":8.24,"cpo":10.31,"avaliacao":null},"abril":{"vendas":1479,"gmv":167859.95,"tm":113.5,"novos":316,"recorrentes":1163,"recuperados":0,"visitas":6168,"conversao":24,"budget":9.2,"investLoja":15363.6,"ads":null,"promo":15363.6,"subifood":8291.16,"roi":9.93,"cpo":10.39,"avaliacao":null},"maio":{"vendas":1435,"gmv":163336.96,"tm":113.82,"novos":348,"recorrentes":1087,"recuperados":0,"visitas":5703,"conversao":25.2,"budget":8.8,"investLoja":14396.39,"ads":null,"promo":14396.39,"subifood":7850.8,"roi":10.35,"cpo":10.03,"avaliacao":null},"junho":{"vendas":1357,"gmv":168667.27,"tm":124.29,"novos":301,"recorrentes":1056,"recuperados":0,"visitas":5854,"conversao":23.2,"budget":5.1,"investLoja":8576.5,"ads":null,"promo":8576.5,"subifood":6737.87,"roi":18.67,"cpo":6.32,"avaliacao":null},"julho":{"vendas":1260,"gmv":152909.11,"tm":121.36,"novos":225,"recorrentes":1035,"recuperados":0,"visitas":4942,"conversao":25.5,"budget":6.6,"investLoja":10066.65,"ads":null,"promo":10066.65,"subifood":6197.88,"roi":14.19,"cpo":7.99,"avaliacao":null},"agosto":{"vendas":1306,"gmv":154448.81,"tm":118.26,"novos":248,"recorrentes":1058,"recuperados":0,"visitas":5100,"conversao":25.6,"budget":7.7,"investLoja":11818.7,"ads":null,"promo":11818.7,"subifood":5748.65,"roi":12.07,"cpo":9.05,"avaliacao":null},"setembro":{"vendas":1441,"gmv":179192.27,"tm":124.35,"novos":292,"recorrentes":1149,"recuperados":0,"visitas":6284,"conversao":22.9,"budget":4.9,"investLoja":8701.6,"ads":null,"promo":8701.6,"subifood":13065.56,"roi":19.59,"cpo":6.04,"avaliacao":null},"outubro":{"vendas":1535,"gmv":191971.86,"tm":125.06,"novos":311,"recorrentes":1224,"recuperados":0,"visitas":5839,"conversao":26.3,"budget":5,"investLoja":9595.17,"ads":null,"promo":9595.17,"subifood":13691.34,"roi":19.01,"cpo":6.25,"avaliacao":null},"novembro":{"vendas":1556,"gmv":195110.97,"tm":125.39,"novos":340,"recorrentes":1216,"recuperados":0,"visitas":6544,"conversao":23.8,"budget":5,"investLoja":9739.91,"ads":null,"promo":9739.91,"subifood":13472.51,"roi":19.03,"cpo":6.26,"avaliacao":null}},"21d":{"novembro25":{"vendas":1890,"gmv":213367.21,"tm":112.89,"novos":435,"recorrentes":1455,"recuperados":0,"visitas":7783,"conversao":24.3,"budget":7.3,"investLoja":15504.83,"ads":null,"promo":15504.83,"subifood":19848.51,"roi":12.76,"cpo":8.2,"avaliacao":null},"dezembro25":{"vendas":2204,"gmv":241720.75,"tm":109.67,"novos":482,"recorrentes":1722,"recuperados":0,"visitas":8060,"conversao":27.3,"budget":7.9,"investLoja":19093.68,"ads":null,"promo":19093.68,"subifood":14750.19,"roi":11.66,"cpo":8.66,"avaliacao":null},"janeiro":{"vendas":2315,"gmv":253207.87,"tm":109.38,"novos":583,"recorrentes":1732,"recuperados":0,"visitas":9022,"conversao":25.7,"budget":8.8,"investLoja":22391.73,"ads":null,"promo":22391.73,"subifood":13080.67,"roi":10.31,"cpo":9.67,"avaliacao":null},"fevereiro":{"vendas":2254,"gmv":230728.26,"tm":102.36,"novos":631,"recorrentes":1623,"recuperados":0,"visitas":9229,"conversao":24.4,"budget":10,"investLoja":23110.49,"ads":null,"promo":23110.49,"subifood":13457.06,"roi":8.98,"cpo":10.25,"avaliacao":null},"marco":{"vendas":2401,"gmv":229785.65,"tm":95.7,"novos":658,"recorrentes":1743,"recuperados":0,"visitas":9215,"conversao":26.1,"budget":10.8,"investLoja":24747.89,"ads":null,"promo":24747.89,"subifood":14724.03,"roi":8.29,"cpo":10.31,"avaliacao":null},"abril":{"vendas":2291,"gmv":260841.97,"tm":113.86,"novos":504,"recorrentes":1787,"recuperados":0,"visitas":9377,"conversao":24.4,"budget":9.1,"investLoja":23798.51,"ads":null,"promo":23798.51,"subifood":12843.17,"roi":9.96,"cpo":10.39,"avaliacao":null},"maio":{"vendas":2121,"gmv":236579.56,"tm":111.54,"novos":475,"recorrentes":1646,"recuperados":0,"visitas":8421,"conversao":25.2,"budget":9,"investLoja":21278.57,"ads":null,"promo":21278.57,"subifood":11603.86,"roi":10.12,"cpo":10.03,"avaliacao":null},"junho":{"vendas":1944,"gmv":241320.3,"tm":124.14,"novos":414,"recorrentes":1530,"recuperados":0,"visitas":8246,"conversao":23.6,"budget":5.1,"investLoja":12286.45,"ads":null,"promo":12286.45,"subifood":9652.49,"roi":18.64,"cpo":6.32,"avaliacao":null},"julho":{"vendas":1903,"gmv":234135.02,"tm":123.03,"novos":340,"recorrentes":1563,"recuperados":0,"visitas":7325,"conversao":26,"budget":6.5,"investLoja":15203.83,"ads":null,"promo":15203.83,"subifood":9360.77,"roi":14.4,"cpo":7.99,"avaliacao":null},"agosto":{"vendas":1925,"gmv":229254.9,"tm":119.09,"novos":358,"recorrentes":1567,"recuperados":0,"visitas":7827,"conversao":24.6,"budget":7.6,"investLoja":17420.37,"ads":null,"promo":17420.37,"subifood":8473.31,"roi":12.16,"cpo":9.05,"avaliacao":null},"setembro":{"vendas":2143,"gmv":265255.48,"tm":123.78,"novos":444,"recorrentes":1699,"recuperados":0,"visitas":8925,"conversao":24,"budget":4.9,"investLoja":12940.69,"ads":null,"promo":12940.69,"subifood":19430.6,"roi":19.5,"cpo":6.04,"avaliacao":null},"outubro":{"vendas":2292,"gmv":286291.18,"tm":124.91,"novos":471,"recorrentes":1821,"recuperados":0,"visitas":8757,"conversao":26.2,"budget":5,"investLoja":14327.11,"ads":null,"promo":14327.11,"subifood":20443.36,"roi":18.98,"cpo":6.25,"avaliacao":null},"novembro":{"vendas":2411,"gmv":298726.49,"tm":123.9,"novos":545,"recorrentes":1866,"recuperados":0,"visitas":9776,"conversao":24.7,"budget":5.1,"investLoja":15091.85,"ads":null,"promo":15091.85,"subifood":20875.46,"roi":18.79,"cpo":6.26,"avaliacao":null}},"28d":{},"closed":{"novembro25":{"vendas":2841,"gmv":321506.19,"tm":113.17,"novos":644,"recorrentes":2197,"recuperados":0,"visitas":11559,"conversao":24.6,"budget":7.7,"investLoja":23306.46,"ads":1362.03,"promo":24668.49,"subifood":29835.77,"roi":12.03,"cpo":8.68,"avaliacao":null},"dezembro25":{"vendas":3044,"gmv":337147.92,"tm":110.76,"novos":717,"recorrentes":2327,"recuperados":0,"visitas":11314,"conversao":26.9,"budget":8.2,"investLoja":26370.77,"ads":1391.58,"promo":27762.35,"subifood":20371.86,"roi":11.14,"cpo":9.12,"avaliacao":4.72},"janeiro":{"vendas":3337,"gmv":369460.44,"tm":110.72,"novos":815,"recorrentes":2522,"recuperados":0,"visitas":12832,"conversao":26,"budget":9.1,"investLoja":32276.98,"ads":1391.73,"promo":33668.71,"subifood":18855.38,"roi":9.97,"cpo":10.09,"avaliacao":4.59},"fevereiro":{"vendas":2920,"gmv":299020.04,"tm":102.4,"novos":809,"recorrentes":2111,"recuperados":0,"visitas":12003,"conversao":24.3,"budget":10.4,"investLoja":29939.06,"ads":1257.05,"promo":31196.11,"subifood":17433.28,"roi":8.59,"cpo":10.68,"avaliacao":4.64},"marco":{"vendas":3570,"gmv":340748.52,"tm":95.45,"novos":953,"recorrentes":2617,"recuperados":0,"visitas":13537,"conversao":26.4,"budget":11.3,"investLoja":36797.16,"ads":1548.77,"promo":38345.93,"subifood":21892.88,"roi":7.89,"cpo":10.74,"avaliacao":4.69},"abril":{"vendas":3208,"gmv":361804.36,"tm":112.78,"novos":712,"recorrentes":2496,"recuperados":0,"visitas":13125,"conversao":24.4,"budget":9.8,"investLoja":33324.15,"ads":2142.81,"promo":35466.96,"subifood":17983.8,"roi":9.2,"cpo":11.06,"avaliacao":4.65},"maio":{"vendas":3156,"gmv":362135.44,"tm":114.75,"novos":669,"recorrentes":2487,"recuperados":0,"visitas":12669,"conversao":24.9,"budget":9.4,"investLoja":31662.03,"ads":2325,"promo":33987.03,"subifood":17266.28,"roi":9.66,"cpo":10.77,"avaliacao":4.65},"junho":{"vendas":2699,"gmv":336081.69,"tm":124.52,"novos":573,"recorrentes":2126,"recuperados":0,"visitas":11591,"conversao":23.3,"budget":5.7,"investLoja":17058.2,"ads":2250,"promo":19308.2,"subifood":13401.27,"roi":16.41,"cpo":7.15,"avaliacao":4.65},"julho":{"vendas":2826,"gmv":343114.59,"tm":121.41,"novos":509,"recorrentes":2317,"recuperados":0,"visitas":10885,"conversao":26,"budget":7.4,"investLoja":22578.05,"ads":2781,"promo":25359.05,"subifood":13900.97,"roi":12.53,"cpo":8.97,"avaliacao":4.65},"agosto":{"vendas":2784,"gmv":332789.98,"tm":119.54,"novos":537,"recorrentes":2247,"recuperados":0,"visitas":11488,"conversao":24.2,"budget":8.6,"investLoja":25193.93,"ads":3503,"promo":28696.93,"subifood":12254.39,"roi":10.6,"cpo":10.31,"avaliacao":4.58},"setembro":{"vendas":3024,"gmv":372133.42,"tm":123.06,"novos":653,"recorrentes":2371,"recuperados":0,"visitas":12412,"conversao":24.4,"budget":5.8,"investLoja":18260.68,"ads":3390,"promo":21650.68,"subifood":27418.64,"roi":16.19,"cpo":7.16,"avaliacao":4.63},"outubro":{"vendas":3427,"gmv":429528.28,"tm":125.34,"novos":728,"recorrentes":2699,"recuperados":0,"visitas":13004,"conversao":26.4,"budget":5.8,"investLoja":21421.91,"ads":3503,"promo":24924.91,"subifood":30566.92,"roi":16.23,"cpo":7.27,"avaliacao":4.63},"novembro":{"vendas":3474,"gmv":424311.32,"tm":122.14,"novos":804,"recorrentes":2670,"recuperados":0,"visitas":13854,"conversao":25.1,"budget":5.1,"investLoja":21745.78,"ads":null,"promo":21745.78,"subifood":30079.37,"roi":18.51,"cpo":6.26,"avaliacao":4.54}}}},"STORES":[{"id":"barra","brand":"Manekineko","unit":"Barra da Tijuca","color":"#1C3A3C","closedMonths":["novembro25","dezembro25","janeiro","fevereiro","marco","abril","maio","junho","julho","agosto","setembro","outubro","novembro"]},{"id":"zonasul","brand":"Manekineko","unit":"Zona Sul","color":"#1C3A3C","closedMonths":["novembro25","dezembro25","janeiro","fevereiro","marco","abril","maio","junho","julho","agosto","setembro","outubro","novembro"]}],"METRICS":[{"id":"gmv","label":"GMV","fmt":"money"},{"id":"vendas","label":"Pedidos","fmt":"int"},{"id":"tm","label":"Ticket Médio","fmt":"money"},{"id":"novos","label":"Clientes Novos","fmt":"int"},{"id":"visitas","label":"Visitas Cardápio","fmt":"int"},{"id":"conversao","label":"Conversão","fmt":"pct"},{"id":"cpo","label":"CPO","fmt":"money"},{"id":"budget","label":"% Investimento","fmt":"pct"},{"id":"promo","label":"Promoções + Ads","fmt":"money"},{"id":"subifood","label":"Sub iFood","fmt":"money"},{"id":"roi","label":"ROI","fmt":"money"}],"CANCEL":{"meses":["novembro25","dezembro25","janeiro","fevereiro","marco","abril","maio","junho","julho","agosto","setembro","outubro","novembro"],"resumo":{"setembro":{"barra":{"canc":14,"taxa":0.78},"zonasul":{"canc":33,"taxa":1.08},"total":{"canc":47,"taxa":0.97}},"outubro":{"barra":{"canc":13,"taxa":0.65},"zonasul":{"canc":39,"taxa":1.13},"total":{"canc":52,"taxa":0.95}},"novembro":{"barra":{"canc":21,"taxa":1.02},"zonasul":{"canc":40,"taxa":1.14},"total":{"canc":61,"taxa":1.09}},"novembro25":{"barra":{"canc":20,"taxa":1.19},"zonasul":{"canc":47,"taxa":1.63}},"dezembro25":{"barra":{"canc":29,"taxa":1.58},"zonasul":{"canc":67,"taxa":2.15}},"janeiro":{"barra":{"canc":28,"taxa":1.67},"zonasul":{"canc":62,"taxa":1.82}},"fevereiro":{"barra":{"canc":15,"taxa":0.8},"zonasul":{"canc":58,"taxa":1.95}},"marco":{"barra":{"canc":12,"taxa":0.56},"zonasul":{"canc":56,"taxa":1.54}},"abril":{"barra":{"canc":26,"taxa":1.3},"zonasul":{"canc":42,"taxa":1.29}},"maio":{"barra":{"canc":17,"taxa":0.82},"zonasul":{"canc":28,"taxa":0.88}},"junho":{"barra":{"canc":18,"taxa":0.98},"zonasul":{"canc":35,"taxa":1.28}},"julho":{"barra":{"canc":12,"taxa":0.68},"zonasul":{"canc":32,"taxa":1.12}},"agosto":{"barra":{"canc":20,"taxa":1.07},"zonasul":{"canc":24,"taxa":0.85}}},"detalhe":{"novembro25":{"barra":{"canc":20,"taxa":1.19,"reembolso":1035.84,"origem":"Cliente (14) | Entregador / iFood (4) | Loja (2)","estagio":"Em preparo (8) | Pós-entrega (8) | Em entrega (4)"},"zonasul":{"canc":47,"taxa":1.63,"reembolso":2094.47,"origem":"Cliente (31) | Sistema (9) | Entregador / iFood (6) | Loja (1)","estagio":"Em preparo (17) | Pré-confirmação (12) | Pós-entrega (12) | Em entrega (6)"},"total":{"canc":67,"taxa":1.47,"reembolso":3130.31,"origem":"Cliente (45) | Entregador / iFood (10) | Sistema (9) | Loja (3)","estagio":"Em preparo (25) | Pós-entrega (20) | Pré-confirmação (12) | Em entrega (10)"}},"dezembro25":{"barra":{"canc":29,"taxa":1.58,"reembolso":869.94,"origem":"Cliente (16) | Entregador / iFood (13)","estagio":"Em entrega (13) | Em preparo (13) | Pós-entrega (3)"},"zonasul":{"canc":67,"taxa":2.15,"reembolso":4296.83,"origem":"Cliente (52) | Entregador / iFood (10) | Loja (3) | Sistema (2)","estagio":"Em preparo (34) | Pós-entrega (19) | Em entrega (12) | Pré-confirmação (2)"},"total":{"canc":96,"taxa":1.94,"reembolso":5166.77,"origem":"Cliente (68) | Entregador / iFood (23) | Loja (3) | Sistema (2)","estagio":"Em preparo (47) | Em entrega (25) | Pós-entrega (22) | Pré-confirmação (2)"}},"janeiro":{"barra":{"canc":28,"taxa":1.67,"reembolso":2878.33,"origem":"Cliente (21) | Entregador / iFood (7)","estagio":"Em preparo (10) | Em entrega (9) | Pós-entrega (9)"},"zonasul":{"canc":62,"taxa":1.82,"reembolso":1997.55,"origem":"Cliente (38) | Entregador / iFood (11) | Sistema (8) | Loja (5)","estagio":"Em preparo (32) | Em entrega (12) | Pós-entrega (10) | Pré-confirmação (8)"},"total":{"canc":90,"taxa":1.77,"reembolso":4875.88,"origem":"Cliente (59) | Entregador / iFood (18) | Sistema (8) | Loja (5)","estagio":"Em preparo (42) | Em entrega (21) | Pós-entrega (19) | Pré-confirmação (8)"}},"fevereiro":{"barra":{"canc":15,"taxa":0.8,"reembolso":2280.69,"origem":"Cliente (9) | Entregador / iFood (4) | Loja (2)","estagio":"Em preparo (7) | Pós-entrega (5) | Em entrega (3)"},"zonasul":{"canc":58,"taxa":1.95,"reembolso":4071.63,"origem":"Cliente (37) | Entregador / iFood (10) | Sistema (7) | Loja (4)","estagio":"Em preparo (18) | Em entrega (15) | Pós-entrega (12) | Pré-confirmação (9) | Não avaliado (4)"},"total":{"canc":73,"taxa":1.5,"reembolso":6352.32,"origem":"Cliente (46) | Entregador / iFood (14) | Sistema (7) | Loja (6)","estagio":"Em preparo (25) | Em entrega (18) | Pós-entrega (17) | Pré-confirmação (9) | Não avaliado (4)"}},"marco":{"barra":{"canc":12,"taxa":0.56,"reembolso":738.85,"origem":"Cliente (7) | Entregador / iFood (3) | Loja (1) | Sistema (1)","estagio":"Em entrega (5) | Em preparo (4) | Pós-entrega (3)"},"zonasul":{"canc":56,"taxa":1.54,"reembolso":3382.57,"origem":"Cliente (41) | Entregador / iFood (11) | Loja (2) | Sistema (2)","estagio":"Em entrega (22) | Em preparo (16) | Pós-entrega (16) | Pré-confirmação (2)"},"total":{"canc":68,"taxa":1.18,"reembolso":4121.42,"origem":"Cliente (48) | Entregador / iFood (14) | Loja (3) | Sistema (3)","estagio":"Em entrega (27) | Em preparo (20) | Pós-entrega (19) | Pré-confirmação (2)"}},"abril":{"barra":{"canc":26,"taxa":1.3,"reembolso":1468.52,"origem":"Entregador / iFood (13) | Cliente (11) | Loja (2)","estagio":"Em entrega (15) | Em preparo (7) | Pós-entrega (4)"},"zonasul":{"canc":42,"taxa":1.29,"reembolso":2352.56,"origem":"Cliente (30) | Entregador / iFood (6) | Loja (5) | Sistema (1)","estagio":"Em preparo (23) | Em entrega (11) | Pós-entrega (8)"},"total":{"canc":68,"taxa":1.3,"reembolso":3821.08,"origem":"Cliente (41) | Entregador / iFood (19) | Loja (7) | Sistema (1)","estagio":"Em preparo (30) | Em entrega (26) | Pós-entrega (12)"}},"maio":{"barra":{"canc":17,"taxa":0.82,"reembolso":664.83,"origem":"Cliente (10) | Entregador / iFood (6) | Loja (1)","estagio":"Em entrega (8) | Em preparo (5) | Pós-entrega (4)"},"zonasul":{"canc":28,"taxa":0.88,"reembolso":798.68,"origem":"Cliente (23) | Entregador / iFood (4) | Loja (1)","estagio":"Em preparo (13) | Em entrega (9) | Pós-entrega (6)"},"total":{"canc":45,"taxa":0.86,"reembolso":1463.51,"origem":"Cliente (33) | Entregador / iFood (10) | Loja (2)","estagio":"Em preparo (18) | Em entrega (17) | Pós-entrega (10)"}},"junho":{"barra":{"canc":18,"taxa":0.98,"reembolso":1567.83,"origem":"Cliente (11) | Entregador / iFood (6) | Loja (1)","estagio":"Pós-entrega (7) | Em entrega (5) | Em preparo (5) | Pré-confirmação (1)"},"zonasul":{"canc":35,"taxa":1.28,"reembolso":3052.89,"origem":"Cliente (24) | Entregador / iFood (7) | Loja (4)","estagio":"Pós-entrega (13) | Em entrega (11) | Em preparo (11)"},"total":{"canc":53,"taxa":1.16,"reembolso":4620.72,"origem":"Cliente (35) | Entregador / iFood (13) | Loja (5)","estagio":"Pós-entrega (20) | Em entrega (16) | Em preparo (16) | Pré-confirmação (1)"}},"julho":{"barra":{"canc":12,"taxa":0.68,"reembolso":756.92,"origem":"Entregador / iFood (7) | Cliente (4) | Loja (1)","estagio":"Em entrega (8) | Em preparo (3) | Pós-entrega (1)"},"zonasul":{"canc":32,"taxa":1.12,"reembolso":3322.43,"origem":"Cliente (23) | Entregador / iFood (8) | Loja (1)","estagio":"Em entrega (13) | Pós-entrega (13) | Em preparo (6)"},"total":{"canc":44,"taxa":0.95,"reembolso":4079.35,"origem":"Cliente (27) | Entregador / iFood (15) | Loja (2)","estagio":"Em entrega (21) | Pós-entrega (14) | Em preparo (9)"}},"agosto":{"barra":{"canc":20,"taxa":1.07,"reembolso":2007.62,"origem":"Cliente (11) | Entregador / iFood (9)","estagio":"Em entrega (11) | Em preparo (5) | Pós-entrega (4)"},"zonasul":{"canc":24,"taxa":0.85,"reembolso":2646.53,"origem":"Cliente (19) | Entregador / iFood (3) | Loja (1) | Sistema (1)","estagio":"Pós-entrega (13) | Pré-confirmação (5) | Em preparo (4) | Em entrega (2)"},"total":{"canc":44,"taxa":0.94,"reembolso":4654.15,"origem":"Cliente (30) | Entregador / iFood (12) | Loja (1) | Sistema (1)","estagio":"Pós-entrega (17) | Em entrega (13) | Em preparo (9) | Pré-confirmação (5)"}},"setembro":{"barra":{"canc":14,"taxa":0.78,"reembolso":1091.52,"origem":"Cliente (6) | Entregador / iFood (5) | Loja (3)","estagio":"Em entrega (5) | Em preparo (5) | Pós-entrega (4)"},"zonasul":{"canc":33,"taxa":1.08,"reembolso":2953.49,"origem":"Cliente (27) | Entregador / iFood (6)","estagio":"Pós-entrega (19) | Em entrega (9) | Em preparo (5)"}},"outubro":{"barra":{"canc":13,"taxa":0.65,"reembolso":1743.49,"origem":"Cliente (7) | Entregador / iFood (6)","estagio":"Em entrega (6) | Pós-entrega (4) | Em preparo (3)"},"zonasul":{"canc":39,"taxa":1.13,"reembolso":5302.47,"origem":"Cliente (20) | Entregador / iFood (11) | Loja (7) | Sistema (1)","estagio":"Pós-entrega (14) | Em entrega (13) | Em preparo (11) | Pré-confirmação (1)"}},"novembro":{"barra":{"canc":21,"taxa":1.02,"reembolso":3514.5,"origem":"Cliente (12) | Entregador / iFood (7) | Loja (2)","estagio":"Em entrega (9) | Em preparo (6) | Pós-entrega (6)"},"zonasul":{"canc":40,"taxa":1.14,"reembolso":3707,"origem":"Cliente (29) | Entregador / iFood (10) | Loja (1)","estagio":"Pós-entrega (20) | Em entrega (15) | Em preparo (5)"}}},"periodos":{"novembro25":{"label":"Nov/25","parcial":false},"dezembro25":{"label":"Dez/25","parcial":false},"janeiro":{"label":"Janeiro","parcial":false},"fevereiro":{"label":"Fevereiro","parcial":false},"marco":{"label":"Março","parcial":false},"abril":{"label":"Abril","parcial":false},"maio":{"label":"Maio","parcial":false},"junho":{"label":"Junho","parcial":false},"julho":{"label":"Julho","parcial":false},"agosto":{"label":"Agosto","parcial":false},"setembro":{"label":"01/09 a 30/09/2026","parcial":false},"outubro":{"label":"01/10 a 31/10/2026","parcial":false},"novembro":{"label":"01/11 a 29/11/2026","parcial":true}},"motivos":{"setembro":[{"motivo":"O pedido veio com todos os itens errados","perStore":{"barra":3,"zonasul":6},"total":9},{"motivo":"O pedido veio revirado/violado","perStore":{"barra":0,"zonasul":9},"total":9},{"motivo":"Cliente não localizado","perStore":{"barra":4,"zonasul":3},"total":7},{"motivo":"O pedido está atrasado","perStore":{"barra":1,"zonasul":6},"total":7},{"motivo":"Pedido impróprio para consumo/uso","perStore":{"barra":1,"zonasul":2},"total":3},{"motivo":"Cancelamento excepcional por característica de qualidade","perStore":{"barra":0,"zonasul":2},"total":2},{"motivo":"Cliente não quer mais receber o pedido","perStore":{"barra":1,"zonasul":1},"total":2},{"motivo":"Faltou inserir informações no pedido","perStore":{"barra":0,"zonasul":1},"total":1},{"motivo":"O endereço da entrega não foi localizado","perStore":{"barra":0,"zonasul":1},"total":1},{"motivo":"O pedido está duplicado","perStore":{"barra":1,"zonasul":0},"total":1},{"motivo":"Pedido cancelado apesar de recusa da loja","perStore":{"barra":0,"zonasul":1},"total":1},{"motivo":"Problema com pagamento do cliente","perStore":{"barra":1,"zonasul":0},"total":1},{"motivo":"Problemas de sistema na loja","perStore":{"barra":1,"zonasul":0},"total":1},{"motivo":"Problemas no veículo","perStore":{"barra":0,"zonasul":1},"total":1},{"motivo":"Solicitado para o local errado","perStore":{"barra":1,"zonasul":0},"total":1}],"outubro":[{"motivo":"Cliente não localizado","perStore":{"barra":4,"zonasul":5},"total":9},{"motivo":"O pedido veio revirado/violado","perStore":{"barra":1,"zonasul":7},"total":8},{"motivo":"O pedido está atrasado","perStore":{"barra":1,"zonasul":6},"total":7},{"motivo":"Cancelamento excepcional por característica de qualidade","perStore":{"barra":2,"zonasul":2},"total":4},{"motivo":"A loja está passando por dificuldades internas","perStore":{"barra":0,"zonasul":3},"total":3},{"motivo":"Item indisponível/desatualizado","perStore":{"barra":0,"zonasul":3},"total":3},{"motivo":"Pedido impróprio para consumo/uso","perStore":{"barra":1,"zonasul":2},"total":3},{"motivo":"Problemas no veículo","perStore":{"barra":1,"zonasul":2},"total":3},{"motivo":"O pedido veio com todos os itens errados","perStore":{"barra":0,"zonasul":2},"total":2},{"motivo":"A entrega é em uma área de risco","perStore":{"barra":0,"zonasul":1},"total":1},{"motivo":"A loja está fechada","perStore":{"barra":0,"zonasul":1},"total":1},{"motivo":"Casos críticos","perStore":{"barra":1,"zonasul":0},"total":1},{"motivo":"Faltou adicionar o cupom","perStore":{"barra":1,"zonasul":0},"total":1},{"motivo":"Ninguém poderá receber o pedido","perStore":{"barra":1,"zonasul":0},"total":1},{"motivo":"O endereço da entrega não foi localizado","perStore":{"barra":0,"zonasul":1},"total":1},{"motivo":"O pedido não cabe na bag","perStore":{"barra":0,"zonasul":1},"total":1},{"motivo":"O pedido não foi entregue","perStore":{"barra":0,"zonasul":1},"total":1},{"motivo":"O pedido não foi enviado para a Loja","perStore":{"barra":0,"zonasul":1},"total":1},{"motivo":"Problemas de sistema na loja","perStore":{"barra":0,"zonasul":1},"total":1}],"novembro":[{"motivo":"Cliente não localizado","perStore":{"barra":7,"zonasul":8},"total":15},{"motivo":"O pedido está atrasado","perStore":{"barra":5,"zonasul":8},"total":13},{"motivo":"O pedido veio com todos os itens errados","perStore":{"barra":2,"zonasul":7},"total":9},{"motivo":"O pedido veio revirado/violado","perStore":{"barra":2,"zonasul":7},"total":9},{"motivo":"Pedido impróprio para consumo/uso","perStore":{"barra":2,"zonasul":2},"total":4},{"motivo":"Cancelamento excepcional por característica de qualidade","perStore":{"barra":0,"zonasul":2},"total":2},{"motivo":"O pedido está duplicado","perStore":{"barra":2,"zonasul":0},"total":2},{"motivo":"O pedido não foi entregue","perStore":{"barra":0,"zonasul":2},"total":2},{"motivo":"Solicitado para o local errado","perStore":{"barra":1,"zonasul":1},"total":2},{"motivo":"Item indisponível/desatualizado","perStore":{"barra":0,"zonasul":1},"total":1},{"motivo":"O endereço da entrega não foi localizado","perStore":{"barra":0,"zonasul":1},"total":1},{"motivo":"Problemas no veículo","perStore":{"barra":0,"zonasul":1},"total":1}]}},"ITENS_CANCEL":[{"mes":"novembro","loja":"barra","item":"Maneki Max Hot","categoria":"Outros","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":92.2},{"mes":"novembro","loja":"barra","item":"Mix 20 Especial do Chefe","categoria":"Outros","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":90},{"mes":"novembro","loja":"zonasul","item":"Mix 24","categoria":"Outros","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":75},{"mes":"novembro","loja":"zonasul","item":"Poke de atum - 320g","categoria":"Outros","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":3,"pedidos":1,"valor":156},{"mes":"novembro","loja":"zonasul","item":"Box Prêmio","categoria":"Outros","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":169.9},{"mes":"novembro","loja":"zonasul","item":"Guaraná Zero","categoria":"Outros","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":9.9},{"mes":"novembro","loja":"barra","item":"Mix 45 especial","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":225},{"mes":"novembro","loja":"zonasul","item":"Água Crystal com Gás Vip 350ml","categoria":"Bebidas","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":8.9},{"mes":"novembro","loja":"zonasul","item":"Big Hot Dog Filadélfia","categoria":"Novidade!!!","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":39.9},{"mes":"novembro","loja":"zonasul","item":"Big Hot Dog Filadélfia","categoria":"Novidade!!!","tipo":"Total","motivo":"O endereço da entrega não foi localizado","qtde":1,"pedidos":1,"valor":41.9},{"mes":"novembro","loja":"zonasul","item":"Yakisoba de frango","categoria":"Yakisobas!","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":39.9},{"mes":"novembro","loja":"zonasul","item":"Yakisoba de filet","categoria":"Yakisobas!","tipo":"Total","motivo":"O pedido está atrasado","qtde":2,"pedidos":2,"valor":105.8},{"mes":"novembro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Parcial","motivo":"O pedido veio revirado/violado","qtde":2,"pedidos":2,"valor":180},{"mes":"novembro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":90},{"mes":"novembro","loja":"barra","item":"Salmão com tempurinha de queijo coalho","categoria":"Rolls","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":45.9},{"mes":"novembro","loja":"zonasul","item":"Pedido para quantas pessoas?","categoria":"Vamos começar?","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":0.01},{"mes":"novembro","loja":"zonasul","item":"Salmão Sun Carpaccio","categoria":"Sashimis e Sushis","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":105},{"mes":"novembro","loja":"zonasul","item":"Hot Filadélfia + Hot Nana","categoria":"Nossos Hots","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":39},{"mes":"novembro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":97.9},{"mes":"novembro","loja":"zonasul","item":"Poke de salmão - 320g","categoria":"Pokes","tipo":"Total","motivo":"Cliente não localizado","qtde":3,"pedidos":1,"valor":159},{"mes":"novembro","loja":"zonasul","item":"Yakisoba de frango","categoria":"Yakisobas!","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":39.9},{"mes":"novembro","loja":"barra","item":"Sashimi de salmão","categoria":"Sashimis e Sushis","tipo":"Total","motivo":"O pedido está atrasado","qtde":2,"pedidos":1,"valor":129},{"mes":"novembro","loja":"barra","item":"Hot filadélfia","categoria":"Nossos Hots","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":34.9},{"mes":"novembro","loja":"barra","item":"Estrelinhas de queijo coalho","categoria":"Entradas","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":34.5},{"mes":"novembro","loja":"barra","item":"Roast beef de atum","categoria":"Sashimis e Sushis","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":59},{"mes":"novembro","loja":"zonasul","item":"Mix 24","categoria":"Combos Individuais Promocionais","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":75},{"mes":"novembro","loja":"zonasul","item":"Mix 40tão","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":168.9},{"mes":"novembro","loja":"zonasul","item":"Temaki de salmão","categoria":"Temakis","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":35.9},{"mes":"novembro","loja":"barra","item":"Poke de salmão","categoria":"Pokes","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":2,"pedidos":1,"valor":106},{"mes":"novembro","loja":"zonasul","item":"Rodízio in House","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"Sem motivo informado pela fonte","qtde":1,"pedidos":1,"valor":165},{"mes":"novembro","loja":"zonasul","item":"Bentô de Filet Mignon","categoria":"Bentô Especial","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":57.9},{"mes":"novembro","loja":"zonasul","item":"Mini harumaki de legumes","categoria":"Entradas","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":24.9},{"mes":"novembro","loja":"zonasul","item":"Monte seu Poke -320g","categoria":"Pokes","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":54.07},{"mes":"novembro","loja":"zonasul","item":"Mix 20 Salmão","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":89.89},{"mes":"novembro","loja":"zonasul","item":"Big Hot Dog Filadélfia","categoria":"Novidade!!!","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":39.9},{"mes":"novembro","loja":"barra","item":"Sashimi de salmão","categoria":"Sashimis e Sushis","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":64.5},{"mes":"novembro","loja":"barra","item":"Cubinhos crocante de atum","categoria":"Promoções","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":21.9},{"mes":"novembro","loja":"zonasul","item":"Escolha o Seu Molho ou Acompanhamento Extra","categoria":"Extras","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":2.01},{"mes":"novembro","loja":"zonasul","item":"Pedido para quantas pessoas?","categoria":"Vamos começar?","tipo":"Total","motivo":"Cliente não localizado","qtde":2,"pedidos":1,"valor":0.02},{"mes":"novembro","loja":"zonasul","item":"Missoshiru","categoria":"Entradas","tipo":"Total","motivo":"Problemas no veículo","qtde":1,"pedidos":1,"valor":24.9},{"mes":"novembro","loja":"zonasul","item":"Poke de atum - 320g","categoria":"Pokes","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":52},{"mes":"novembro","loja":"zonasul","item":"Poke de atum - 320g","categoria":"Pokes","tipo":"Total","motivo":"Sem motivo informado pela fonte","qtde":1,"pedidos":1,"valor":54},{"mes":"novembro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":123},{"mes":"novembro","loja":"zonasul","item":"Mix 20 salmão, atum e camarão + mini harumaki de banana com canela","categoria":"Promoções","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":102.91},{"mes":"novembro","loja":"zonasul","item":"Mix 24","categoria":"Combos Individuais Promocionais","tipo":"Total","motivo":"Problemas no veículo","qtde":1,"pedidos":1,"valor":75},{"mes":"novembro","loja":"zonasul","item":"Yakisoba de camarão","categoria":"Yakisobas!","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":52.9},{"mes":"novembro","loja":"barra","item":"Promo Hot","categoria":"Nossos Hots","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":54.9},{"mes":"novembro","loja":"barra","item":"Promo Hot","categoria":"Nossos Hots","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":54.9},{"mes":"novembro","loja":"barra","item":"Maneki Hot Roll","categoria":"Nossos Hots","tipo":"Parcial","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":49.9},{"mes":"novembro","loja":"barra","item":"Mix 40tão","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":168.9},{"mes":"novembro","loja":"zonasul","item":"Coca cola zero","categoria":"Bebidas","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":9.9},{"mes":"novembro","loja":"zonasul","item":"Yakisoba de frango","categoria":"Yakisobas!","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":39.9},{"mes":"novembro","loja":"zonasul","item":"Poke de atum - 320g","categoria":"Pokes","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":52},{"mes":"novembro","loja":"barra","item":"Hot camarão","categoria":"Nossos Hots","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":39.9},{"mes":"novembro","loja":"barra","item":"Mix 24","categoria":"Combos Individuais Promocionais","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":75},{"mes":"novembro","loja":"barra","item":"Mix 40 Salmão","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":180.9},{"mes":"novembro","loja":"barra","item":"Hot Filadélfia + Hot de Banana Nevada","categoria":"Nossos Hots","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":39},{"mes":"novembro","loja":"barra","item":"Mix 20  Atum, Salmão e Camarão","categoria":"Combos Individuais Promocionais","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":73.9},{"mes":"novembro","loja":"barra","item":"Crocante Skin","categoria":"Rolls","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":21.9},{"mes":"novembro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":90},{"mes":"novembro","loja":"zonasul","item":"Camarão tempura roll","categoria":"Rolls","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":49.9},{"mes":"novembro","loja":"zonasul","item":"Coca cola normal","categoria":"Bebidas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":9.9},{"mes":"novembro","loja":"zonasul","item":"Hot Filadélfia + Hot Nana","categoria":"Nossos Hots","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":39},{"mes":"novembro","loja":"barra","item":"Mix 30 Especial","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":154.5},{"mes":"novembro","loja":"barra","item":"Oniguiri de Salmão Trufado","categoria":"Oniguiri","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":25.9},{"mes":"novembro","loja":"barra","item":"Oniguiri de Camarão","categoria":"Oniguiri","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":21.9},{"mes":"novembro","loja":"barra","item":"Oniguiri Filadélfia","categoria":"Oniguiri","tipo":"Total","motivo":"Cliente não localizado","qtde":2,"pedidos":1,"valor":47.8},{"mes":"novembro","loja":"barra","item":"Mini harumaki de Nutella","categoria":"Sobremesas","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":26.3},{"mes":"novembro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":2,"pedidos":1,"valor":180},{"mes":"novembro","loja":"barra","item":"Dupla de salmão","categoria":"Sashimis e Sushis","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":2,"pedidos":1,"valor":43.8},{"mes":"novembro","loja":"zonasul","item":"Monte o seu Rodízio","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":193.98},{"mes":"novembro","loja":"zonasul","item":"Mix 40 Salmão","categoria":"Combos para Compartilhar","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":180.9},{"mes":"novembro","loja":"zonasul","item":"Coca cola normal","categoria":"Bebidas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":9.9},{"mes":"novembro","loja":"zonasul","item":"Monte seu Poke -320g","categoria":"Pokes","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":54.07},{"mes":"novembro","loja":"barra","item":"Maneki Max Cold","categoria":"Rodízios","tipo":"Total","motivo":"O pedido está duplicado","qtde":1,"pedidos":1,"valor":92.8},{"mes":"novembro","loja":"zonasul","item":"Promo Hot","categoria":"Nossos Hots","tipo":"Total","motivo":"Item indisponível","qtde":1,"pedidos":1,"valor":54.9},{"mes":"novembro","loja":"zonasul","item":"Estrelinhas de queijo","categoria":"Entradas","tipo":"Total","motivo":"Item indisponível","qtde":1,"pedidos":1,"valor":34.5},{"mes":"novembro","loja":"zonasul","item":"Big Hot Dog Filadélfia","categoria":"Novidade!!!","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":39.9},{"mes":"novembro","loja":"barra","item":"Rodízio in House","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":165},{"mes":"novembro","loja":"barra","item":"Mix 45 especial","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":225},{"mes":"novembro","loja":"barra","item":"Mix Rolls 36 pecas","categoria":"Mix Promocionais","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":2,"pedidos":1,"valor":171.86},{"mes":"novembro","loja":"zonasul","item":"Mix 40 + Crocante de Skin","categoria":"Mix Promocionais","tipo":"Total","motivo":"Solicitado para o local errado","qtde":1,"pedidos":1,"valor":152.92},{"mes":"novembro","loja":"zonasul","item":"Pedido para quantas pessoas?","categoria":"Vamos começar?","tipo":"Total","motivo":"Solicitado para o local errado","qtde":1,"pedidos":1,"valor":0.01},{"mes":"novembro","loja":"barra","item":"Mix 30 Especial","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"O pedido está duplicado","qtde":1,"pedidos":1,"valor":154.5},{"mes":"novembro","loja":"barra","item":"Pipoca de camarão","categoria":"Entradas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":58.3},{"mes":"novembro","loja":"barra","item":"Yakisoba de filet","categoria":"Yakisobas!","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":52.9},{"mes":"novembro","loja":"barra","item":"Yakisoba de legumes","categoria":"Yakisobas!","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":34.2},{"mes":"novembro","loja":"zonasul","item":"Yakisoba de legumes","categoria":"Yakisobas!","tipo":"Parcial","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":34.2},{"mes":"novembro","loja":"zonasul","item":"Yakisoba de filet","categoria":"Yakisobas!","tipo":"Parcial","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":52.9},{"mes":"novembro","loja":"zonasul","item":"Coca cola normal","categoria":"Bebidas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":9.9},{"mes":"novembro","loja":"zonasul","item":"Mix 24","categoria":"Combos Individuais Promocionais","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":75},{"mes":"novembro","loja":"zonasul","item":"Maneki Max Hot","categoria":"Rodízios","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":75.9},{"mes":"novembro","loja":"zonasul","item":"Bentô de Filet Mignon","categoria":"Bentô Especial","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":57.9},{"mes":"novembro","loja":"zonasul","item":"Box Skin Lovers","categoria":"Mix Promocionais","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":46.46},{"mes":"novembro","loja":"barra","item":"Estrelinhas de queijo coalho","categoria":"Entradas","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":34.5},{"mes":"novembro","loja":"barra","item":"Sashimi de salmão","categoria":"Sashimis e Sushis","tipo":"Total","motivo":"O pedido está atrasado","qtde":2,"pedidos":1,"valor":129},{"mes":"novembro","loja":"barra","item":"Hot filadélfia","categoria":"Nossos Hots","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":34.9},{"mes":"novembro","loja":"zonasul","item":"Mix 24","categoria":"Combos Individuais Promocionais","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":75},{"mes":"novembro","loja":"barra","item":"Pirulito de salmão defumado","categoria":"Entradas","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":54.9},{"mes":"novembro","loja":"barra","item":"Sashimi de salmão","categoria":"Sashimis e Sushis","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":64.5},{"mes":"novembro","loja":"barra","item":"Hot filadélfia","categoria":"Nossos Hots","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":34.9},{"mes":"novembro","loja":"barra","item":"Hot Filadélfia + Hot de Banana Nevada","categoria":"Promoções","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":34.9},{"mes":"novembro","loja":"barra","item":"Yakisoba de filet","categoria":"Yakisobas!","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":52.9},{"mes":"novembro","loja":"barra","item":"Slice de barriga de salmão maçaricada","categoria":"Entradas","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":35},{"mes":"novembro","loja":"barra","item":"Salmão Sun Carpaccio","categoria":"Sashimis e Sushis","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":105},{"mes":"novembro","loja":"barra","item":"Joe Mix Especial","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":61},{"mes":"novembro","loja":"zonasul","item":"Mini harumaki de camarão","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":35.9},{"mes":"novembro","loja":"zonasul","item":"Box Prêmio","categoria":"Mix Promocionais","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":188.9},{"mes":"novembro","loja":"zonasul","item":"Temaki filadélfia","categoria":"Temakis","tipo":"Total","motivo":"O pedido não foi entregue","qtde":1,"pedidos":1,"valor":35.9},{"mes":"novembro","loja":"zonasul","item":"Temaki hot filadélfia","categoria":"Temakis","tipo":"Total","motivo":"O pedido não foi entregue","qtde":1,"pedidos":1,"valor":29.9},{"mes":"novembro","loja":"zonasul","item":"Temaki de salmão","categoria":"Temakis","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":35.9},{"mes":"novembro","loja":"zonasul","item":"Shitake","categoria":"Entradas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":50},{"mes":"novembro","loja":"zonasul","item":"Coca cola normal","categoria":"Bebidas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":9.9},{"mes":"novembro","loja":"zonasul","item":"Mix 40tão","categoria":"Combos para Compartilhar","tipo":"Parcial","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":168.9},{"mes":"novembro","loja":"barra","item":"Promo Hot","categoria":"Nossos Hots","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":54.9},{"mes":"novembro","loja":"barra","item":"Poke de salmão","categoria":"Pokes","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":53},{"mes":"novembro","loja":"zonasul","item":"Hot filadélfia","categoria":"Nossos Hots","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":36.9},{"mes":"novembro","loja":"zonasul","item":"Strogonoff de Camarão","categoria":"Novidade!!!","tipo":"Total","motivo":"O pedido não foi entregue","qtde":1,"pedidos":1,"valor":59.9},{"mes":"novembro","loja":"zonasul","item":"Hot Filadélfia + Hot Nana","categoria":"Nossos Hots","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":39},{"mes":"novembro","loja":"zonasul","item":"Mini harumaki de banana com Nutella","categoria":"Sobremesas","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":26.3},{"mes":"novembro","loja":"zonasul","item":"Maneki Max Cold","categoria":"Rodízios","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":83.9},{"mes":"novembro","loja":"zonasul","item":"Yakisoba de frango","categoria":"Yakisobas!","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":39.9},{"mes":"novembro","loja":"zonasul","item":"Coca cola normal","categoria":"Bebidas","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":9.9},{"mes":"novembro","loja":"barra","item":"Yakisoba de filet","categoria":"Yakisobas!","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":52.9},{"mes":"novembro","loja":"zonasul","item":"Mix 40 Salmão","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":180.9},{"mes":"novembro","loja":"zonasul","item":"Mix 40  Salmão e Atum","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":154.9},{"mes":"novembro","loja":"zonasul","item":"Shitake","categoria":"Entradas","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":50},{"mes":"novembro","loja":"zonasul","item":"Pedido para quantas pessoas?","categoria":"Vamos começar?","tipo":"Total","motivo":"O pedido está atrasado","qtde":2,"pedidos":1,"valor":0.02},{"mes":"novembro","loja":"zonasul","item":"Monte fuji","categoria":"Nossos Hots","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":69},{"mes":"novembro","loja":"barra","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"Solicitado para o local errado","qtde":1,"pedidos":1,"valor":90},{"mes":"novembro","loja":"barra","item":"Rolls Tradicionais","categoria":"Rolls","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":28.89},{"mes":"novembro","loja":"barra","item":"Temaki filadélfia","categoria":"Temakis","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":35.9},{"mes":"novembro","loja":"barra","item":"Hot Filadélfia + Hot de Banana Nevada","categoria":"Nossos Hots","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":39},{"mes":"novembro","loja":"barra","item":"Yakisoba de frango","categoria":"Yakisobas!","tipo":"Total","motivo":"Solicitado para o local errado","qtde":1,"pedidos":1,"valor":39.9},{"mes":"novembro","loja":"barra","item":"Mix 40tão","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"Solicitado para o local errado","qtde":1,"pedidos":1,"valor":168.9},{"mes":"novembro","loja":"barra","item":"Mini harumaki de legumes","categoria":"Entradas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":24.9},{"mes":"novembro","loja":"barra","item":"Mini harumaki de camarão","categoria":"Entradas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":35.9},{"mes":"novembro","loja":"barra","item":"Mix 30 Especial","categoria":"Combos para Compartilhar","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":154.5},{"mes":"novembro","loja":"barra","item":"Hot camarão","categoria":"Nossos Hots","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":39.9},{"mes":"novembro","loja":"zonasul","item":"Hot Filadélfia + Hot de Banana Nevada","categoria":"Promoções","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":37.9},{"mes":"novembro","loja":"zonasul","item":"Mix Rolls 36 pecas","categoria":"Mix Promocionais","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":85.93},{"mes":"novembro","loja":"zonasul","item":"Mix Rolls 36 pecas","categoria":"Mix Promocionais","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":96.67},{"mes":"novembro","loja":"zonasul","item":"Hot Mix","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":89.93},{"mes":"novembro","loja":"zonasul","item":"Poke de atum - 320g","categoria":"Pokes","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":54},{"mes":"novembro","loja":"zonasul","item":"Rodízio in House","categoria":"Combos para Compartilhar","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":165},{"mes":"novembro","loja":"barra","item":"Guaraná normal","categoria":"Bebidas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":8.9},{"mes":"novembro","loja":"barra","item":"Mini harumaki de camarão","categoria":"Entradas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":35.9},{"mes":"novembro","loja":"barra","item":"Rodízio in House","categoria":"Combos para Compartilhar","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":165},{"mes":"novembro","loja":"barra","item":"Yakisoba de frango","categoria":"Yakisobas!","tipo":"Parcial","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":39.9},{"mes":"novembro","loja":"zonasul","item":"Slice de barriga de salmão maçaricada","categoria":"Entradas","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":35},{"mes":"novembro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":90},{"mes":"novembro","loja":"zonasul","item":"Rolls Tradicionais","categoria":"Rolls","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":29.9},{"mes":"novembro","loja":"zonasul","item":"Pirulito de salmão defumado","categoria":"Entradas","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":54.9},{"mes":"novembro","loja":"zonasul","item":"Escolha o Seu Molho ou Acompanhamento Extra","categoria":"Extras","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":15.81},{"mes":"novembro","loja":"zonasul","item":"Rodízio in House","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":165},{"mes":"novembro","loja":"zonasul","item":"Pedido para quantas pessoas?","categoria":"Vamos começar?","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":2,"pedidos":1,"valor":0.02},{"mes":"outubro","loja":"zonasul","item":"Mini harumaki de banana com Nutella","categoria":"Sobremesas","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":26.3},{"mes":"outubro","loja":"zonasul","item":"Mini harumaki de Nutella","categoria":"Sobremesas","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":26.3},{"mes":"outubro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":90},{"mes":"outubro","loja":"zonasul","item":"Roast beef de atum","categoria":"Sashimis e Sushis","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":59},{"mes":"outubro","loja":"zonasul","item":"Camarão tempura roll","categoria":"Rolls","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":49.9},{"mes":"outubro","loja":"zonasul","item":"Ouriço de salmão com figo","categoria":"Entradas","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":44.9},{"mes":"outubro","loja":"zonasul","item":"Rodízio in House","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"O endereço da entrega não foi localizado","qtde":1,"pedidos":1,"valor":165},{"mes":"outubro","loja":"zonasul","item":"Hot filadélfia","categoria":"Nossos Hots","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":36.9},{"mes":"outubro","loja":"zonasul","item":"Salmão Sun Carpaccio","categoria":"Sashimis e Sushis","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":105},{"mes":"outubro","loja":"zonasul","item":"Mini harumaki de camarão","categoria":"Entradas","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":35.9},{"mes":"outubro","loja":"zonasul","item":"Monte fuji","categoria":"Nossos Hots","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":69},{"mes":"outubro","loja":"zonasul","item":"Mini harumaki de camarão","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"Item indisponível","qtde":1,"pedidos":1,"valor":35.9},{"mes":"outubro","loja":"zonasul","item":"Mini harumaki de Nutella","categoria":"Sobremesas","tipo":"Total","motivo":"Item indisponível","qtde":1,"pedidos":1,"valor":26.3},{"mes":"outubro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":90},{"mes":"outubro","loja":"zonasul","item":"Mix 20 Salmão","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"Item indisponível","qtde":1,"pedidos":1,"valor":179.29},{"mes":"outubro","loja":"zonasul","item":"Roast beef de atum","categoria":"Sashimis e Sushis","tipo":"Total","motivo":"Item indisponível","qtde":1,"pedidos":1,"valor":59},{"mes":"outubro","loja":"zonasul","item":"Pedido para quantas pessoas?","categoria":"Vamos começar?","tipo":"Total","motivo":"Item indisponível","qtde":1,"pedidos":1,"valor":0.01},{"mes":"outubro","loja":"zonasul","item":"Crocante Skin","categoria":"Rolls","tipo":"Total","motivo":"Item indisponível","qtde":1,"pedidos":1,"valor":25.9},{"mes":"outubro","loja":"zonasul","item":"Hot Filadélfia + Hot de Banana Nevada","categoria":"Promoções","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":37.9},{"mes":"outubro","loja":"zonasul","item":"Guaraná Zero","categoria":"Bebidas","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":9.9},{"mes":"outubro","loja":"barra","item":"Mix 20  Atum, Salmão e Camarão","categoria":"Combos Individuais Promocionais","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":73.9},{"mes":"outubro","loja":"zonasul","item":"Mini harumaki de banana com Nutella","categoria":"Sobremesas","tipo":"Total","motivo":"A entrega é em uma área de risco","qtde":1,"pedidos":1,"valor":26.3},{"mes":"outubro","loja":"zonasul","item":"Mini harumaki de banana com Nutella","categoria":"Sobremesas","tipo":"Total","motivo":"Cliente não localizado","qtde":2,"pedidos":1,"valor":52.6},{"mes":"outubro","loja":"zonasul","item":"Mini harumaki de camarão","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":35.9},{"mes":"outubro","loja":"zonasul","item":"Promo Hot","categoria":"Nossos Hots","tipo":"Total","motivo":"Cliente não localizado","qtde":2,"pedidos":1,"valor":127.6},{"mes":"outubro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":90},{"mes":"outubro","loja":"zonasul","item":"Yakisoba de legumes","categoria":"Yakisobas!","tipo":"Total","motivo":"Cliente não localizado","qtde":2,"pedidos":1,"valor":68.4},{"mes":"outubro","loja":"zonasul","item":"Guaraná normal","categoria":"Bebidas","tipo":"Total","motivo":"Cliente não localizado","qtde":2,"pedidos":1,"valor":17.8},{"mes":"outubro","loja":"zonasul","item":"Poke de salmão - 320g","categoria":"Pokes","tipo":"Total","motivo":"Cliente não localizado","qtde":2,"pedidos":1,"valor":106},{"mes":"outubro","loja":"zonasul","item":"Mix 40  Salmão e Atum","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"A entrega é em uma área de risco","qtde":1,"pedidos":1,"valor":154.9},{"mes":"outubro","loja":"zonasul","item":"Hot filadélfia","categoria":"Nossos Hots","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":36.9},{"mes":"outubro","loja":"barra","item":"Coca cola zero","categoria":"Bebidas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":8.9},{"mes":"outubro","loja":"barra","item":"Mix 24","categoria":"Combos Individuais Promocionais","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":75},{"mes":"outubro","loja":"barra","item":"Crocante Skin","categoria":"Rolls","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":21.9},{"mes":"outubro","loja":"barra","item":"Temaki Skin","categoria":"Temakis","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":19.9},{"mes":"outubro","loja":"zonasul","item":"Mix Rolls 36 pecas","categoria":"Mix Promocionais","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":85.93},{"mes":"outubro","loja":"zonasul","item":"Monte fuji","categoria":"Nossos Hots","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":69},{"mes":"outubro","loja":"barra","item":"Maneki Max Hot","categoria":"Rodízios","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":63.9},{"mes":"outubro","loja":"barra","item":"Hot Filadélfia + Hot de Banana Nevada","categoria":"Nossos Hots","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":39},{"mes":"outubro","loja":"zonasul","item":"Yakisoba de filet","categoria":"Yakisobas!","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":52.9},{"mes":"outubro","loja":"zonasul","item":"Mix 40 Salmão","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":207.2},{"mes":"outubro","loja":"zonasul","item":"Hot Filadélfia + Hot de Banana Nevada","categoria":"Nossos Hots","tipo":"Total","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":39},{"mes":"outubro","loja":"barra","item":"Mix 30 Especial","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"Faltou adicionar o cupom","qtde":1,"pedidos":1,"valor":154.5},{"mes":"outubro","loja":"barra","item":"Mix 45 especial","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"Faltou adicionar o cupom","qtde":1,"pedidos":1,"valor":225},{"mes":"outubro","loja":"barra","item":"Hot Filadélfia + Hot de Banana Nevada","categoria":"Promoções","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":34.9},{"mes":"outubro","loja":"barra","item":"Yakisoba de filet","categoria":"Yakisobas!","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":52.9},{"mes":"outubro","loja":"zonasul","item":"Mix 20  Atum, Salmão e Camarão","categoria":"Combos Individuais Promocionais","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":73.9},{"mes":"outubro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":90},{"mes":"outubro","loja":"zonasul","item":"Maneki Max Hot","categoria":"Rodízios","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":69.9},{"mes":"outubro","loja":"zonasul","item":"Hot Mix","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":107.66},{"mes":"outubro","loja":"zonasul","item":"Box Skin Lovers","categoria":"Mix Promocionais","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":46.46},{"mes":"outubro","loja":"zonasul","item":"Joe Mix Tradicional","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":56},{"mes":"outubro","loja":"zonasul","item":"Joe Mix Tradicional","categoria":"Queridinhos do Manekineko :)","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":56},{"mes":"outubro","loja":"barra","item":"Hot filadélfia","categoria":"Nossos Hots","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":34.9},{"mes":"outubro","loja":"zonasul","item":"Monte seu Poke -320g","categoria":"Pokes","tipo":"Total","motivo":"Item indisponível","qtde":1,"pedidos":1,"valor":58.07},{"mes":"outubro","loja":"barra","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":90},{"mes":"outubro","loja":"barra","item":"Missoshiru","categoria":"Entradas","tipo":"Parcial","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":24.9},{"mes":"outubro","loja":"zonasul","item":"Água Crystal com Gás Vip 350ml","categoria":"Bebidas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":9.9},{"mes":"outubro","loja":"zonasul","item":"Coca cola normal","categoria":"Bebidas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":8.9},{"mes":"outubro","loja":"barra","item":"Coca cola zero","categoria":"Bebidas","tipo":"Total","motivo":"Sem motivo informado pela fonte","qtde":1,"pedidos":1,"valor":8.9},{"mes":"outubro","loja":"barra","item":"Mini harumaki de camarão","categoria":"Entradas","tipo":"Total","motivo":"Sem motivo informado pela fonte","qtde":1,"pedidos":1,"valor":35.9},{"mes":"outubro","loja":"barra","item":"Mix 40  Salmão e Atum","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"Sem motivo informado pela fonte","qtde":1,"pedidos":1,"valor":154.9},{"mes":"outubro","loja":"barra","item":"Promo Hot","categoria":"Nossos Hots","tipo":"Total","motivo":"Sem motivo informado pela fonte","qtde":1,"pedidos":1,"valor":54.9},{"mes":"outubro","loja":"barra","item":"Mix 40 Salmão","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"Sem motivo informado pela fonte","qtde":1,"pedidos":1,"valor":180.9},{"mes":"outubro","loja":"zonasul","item":"Yakisoba de frango","categoria":"Yakisobas!","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":39.9},{"mes":"outubro","loja":"zonasul","item":"Coca cola normal","categoria":"Bebidas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":8.9},{"mes":"outubro","loja":"barra","item":"Cubinhos de brownie com morangos","categoria":"Sobremesas","tipo":"Parcial","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":14.9},{"mes":"outubro","loja":"barra","item":"Yakisoba de legumes","categoria":"Yakisobas!","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":34.2},{"mes":"outubro","loja":"barra","item":"Box Temaki Salmão + Hot","categoria":"Mix Promocionais","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":93.1},{"mes":"outubro","loja":"zonasul","item":"Promo Hot","categoria":"Nossos Hots","tipo":"Total","motivo":"O pedido não foi entregue","qtde":1,"pedidos":1,"valor":54.9},{"mes":"outubro","loja":"zonasul","item":"Box Skin Lovers","categoria":"Mix Promocionais","tipo":"Total","motivo":"O pedido não foi entregue","qtde":1,"pedidos":1,"valor":46.46},{"mes":"outubro","loja":"zonasul","item":"Yakisoba de filet","categoria":"Yakisobas!","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":52.9},{"mes":"outubro","loja":"zonasul","item":"Mix 30 Especial","categoria":"Combos para Compartilhar","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":186.5},{"mes":"outubro","loja":"barra","item":"Hot filadélfia","categoria":"Nossos Hots","tipo":"Total","motivo":"Problemas no veículo","qtde":1,"pedidos":1,"valor":34.9},{"mes":"outubro","loja":"barra","item":"Roast beef de atum","categoria":"Sashimis e Sushis","tipo":"Total","motivo":"Problemas no veículo","qtde":1,"pedidos":1,"valor":59},{"mes":"outubro","loja":"zonasul","item":"Mix 40 + Crocante de Skin","categoria":"Mix Promocionais","tipo":"Total","motivo":"Sem motivo informado pela fonte","qtde":1,"pedidos":1,"valor":152.92},{"mes":"outubro","loja":"zonasul","item":"Hot Filadélfia + Hot de Banana Nevada","categoria":"Nossos Hots","tipo":"Total","motivo":"Problemas de sistema na loja","qtde":1,"pedidos":1,"valor":94.5},{"mes":"outubro","loja":"zonasul","item":"Camarão tempura roll","categoria":"Rolls","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":49.9},{"mes":"outubro","loja":"zonasul","item":"Mix 20 salmão, atum e camarão + mini harumaki de banana com canela","categoria":"Promoções","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":83.91},{"mes":"outubro","loja":"barra","item":"Yakisoba de filet","categoria":"Yakisobas!","tipo":"Total","motivo":"Ninguém poderá receber o pedido","qtde":3,"pedidos":1,"valor":158.7},{"mes":"outubro","loja":"zonasul","item":"Temaki filadélfia","categoria":"Temakis","tipo":"Total","motivo":"A loja está passando por dificuldades internas","qtde":1,"pedidos":1,"valor":35.9},{"mes":"outubro","loja":"zonasul","item":"Strogonoff de Camarão","categoria":"Novidade!!!","tipo":"Total","motivo":"O pedido não foi enviado para a Loja","qtde":1,"pedidos":1,"valor":59.9},{"mes":"outubro","loja":"zonasul","item":"Yakisoba de filet","categoria":"Yakisobas!","tipo":"Total","motivo":"A loja está passando por dificuldades internas","qtde":1,"pedidos":1,"valor":52.9},{"mes":"outubro","loja":"zonasul","item":"Escolha o Seu Molho ou Acompanhamento Extra","categoria":"Extras","tipo":"Total","motivo":"A loja está passando por dificuldades internas","qtde":1,"pedidos":1,"valor":2.01},{"mes":"outubro","loja":"zonasul","item":"Hot Filadélfia + Hot de Banana Nevada","categoria":"Nossos Hots","tipo":"Total","motivo":"A loja está passando por dificuldades internas","qtde":1,"pedidos":1,"valor":39},{"mes":"outubro","loja":"zonasul","item":"Mini harumaki de camarão","categoria":"Entradas","tipo":"Total","motivo":"A loja está passando por dificuldades internas","qtde":1,"pedidos":1,"valor":35.9},{"mes":"outubro","loja":"zonasul","item":"Mix 24","categoria":"Combos Individuais Promocionais","tipo":"Total","motivo":"A loja está passando por dificuldades internas","qtde":1,"pedidos":1,"valor":97.9},{"mes":"outubro","loja":"barra","item":"Pipoca de camarão","categoria":"Entradas","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":58.3},{"mes":"outubro","loja":"barra","item":"Salmão Sun Carpaccio","categoria":"Sashimis e Sushis","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":105},{"mes":"outubro","loja":"barra","item":"Pedido para quantas pessoas?","categoria":"Vamos começar?","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":0.03},{"mes":"outubro","loja":"barra","item":"Yakisoba de filet","categoria":"Yakisobas!","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":52.9},{"mes":"outubro","loja":"barra","item":"Hot filadélfia","categoria":"Nossos Hots","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":34.9},{"mes":"outubro","loja":"zonasul","item":"Temaki de salmão","categoria":"Temakis","tipo":"Total","motivo":"O entregador se recusou a fazer a entrega","qtde":1,"pedidos":1,"valor":35.9},{"mes":"outubro","loja":"zonasul","item":"Mix 20 salmão + mini harumaki de frango","categoria":"Promoções","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":95.91},{"mes":"outubro","loja":"zonasul","item":"Hot Filadélfia + Hot de Banana Nevada","categoria":"Nossos Hots","tipo":"Total","motivo":"O entregador se recusou a fazer a entrega","qtde":1,"pedidos":1,"valor":39},{"mes":"outubro","loja":"zonasul","item":"Dupla de barriga de salmão maçaricada","categoria":"Sashimis e Sushis","tipo":"Total","motivo":"A loja está fechada","qtde":2,"pedidos":1,"valor":43.8},{"mes":"outubro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":90},{"mes":"outubro","loja":"zonasul","item":"Temaki filadélfia","categoria":"Temakis","tipo":"Total","motivo":"O entregador se recusou a fazer a entrega","qtde":1,"pedidos":1,"valor":35.9},{"mes":"outubro","loja":"zonasul","item":"Mini harumaki de Nutella","categoria":"Sobremesas","tipo":"Total","motivo":"O entregador se recusou a fazer a entrega","qtde":1,"pedidos":1,"valor":26.3},{"mes":"outubro","loja":"zonasul","item":"Yakisoba de filet","categoria":"Yakisobas!","tipo":"Total","motivo":"A loja está fechada","qtde":1,"pedidos":1,"valor":52.9},{"mes":"outubro","loja":"zonasul","item":"Maneki Hot Roll","categoria":"Nossos Hots","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":47.5},{"mes":"outubro","loja":"zonasul","item":"Mix 40tão","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":168.9},{"mes":"outubro","loja":"zonasul","item":"Yakisoba de camarão","categoria":"Yakisobas!","tipo":"Total","motivo":"O pedido está atrasado","qtde":2,"pedidos":1,"valor":105.8},{"mes":"outubro","loja":"zonasul","item":"Hot filadélfia","categoria":"Nossos Hots","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":36.9},{"mes":"outubro","loja":"barra","item":"Mini harumaki de Nutella","categoria":"Sobremesas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":26.3},{"mes":"outubro","loja":"barra","item":"Mini harumaki de camarão","categoria":"Entradas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":35.9},{"mes":"outubro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":90},{"mes":"outubro","loja":"zonasul","item":"Yakisoba de filet","categoria":"Yakisobas!","tipo":"Total","motivo":"O pedido está atrasado","qtde":1,"pedidos":1,"valor":52.9},{"mes":"outubro","loja":"zonasul","item":"Hot Mix","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":116.9},{"mes":"outubro","loja":"zonasul","item":"Hot filadélfia","categoria":"Nossos Hots","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":36.9},{"mes":"outubro","loja":"zonasul","item":"Roast beef de salmão","categoria":"Sashimis e Sushis","tipo":"Parcial","motivo":"O pedido veio com todos os itens errados","qtde":1,"pedidos":1,"valor":64.9},{"mes":"outubro","loja":"zonasul","item":"Salmão Avocado Roll","categoria":"Rolls","tipo":"Parcial","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":47},{"mes":"outubro","loja":"zonasul","item":"Joe Mix Tradicional","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"Sem motivo informado pela fonte","qtde":1,"pedidos":1,"valor":56},{"mes":"outubro","loja":"zonasul","item":"Strogonoff de Camarão","categoria":"Novidade!!!","tipo":"Total","motivo":"Item indisponível","qtde":1,"pedidos":1,"valor":59.9},{"mes":"outubro","loja":"barra","item":"Manekicrok Nutella com morangos","categoria":"Sobremesas","tipo":"Total","motivo":"Sem motivo informado pela fonte","qtde":1,"pedidos":1,"valor":26.3},{"mes":"outubro","loja":"barra","item":"Hot filadélfia","categoria":"Nossos Hots","tipo":"Total","motivo":"Sem motivo informado pela fonte","qtde":2,"pedidos":1,"valor":69.8},{"mes":"outubro","loja":"barra","item":"Big Hot Dog Filadélfia","categoria":"Novidade!!!","tipo":"Parcial","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":39.9},{"mes":"outubro","loja":"barra","item":"Missoshiru","categoria":"Entradas","tipo":"Parcial","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":24.9},{"mes":"outubro","loja":"zonasul","item":"Mix 40 Salmão","categoria":"Combos para Compartilhar","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":180.9},{"mes":"outubro","loja":"zonasul","item":"Hot Gourmet","categoria":"Nossos Hots","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":52.9},{"mes":"outubro","loja":"zonasul","item":"Salmão com tempurinha de queijo coalho","categoria":"Rolls","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":45.9},{"mes":"outubro","loja":"zonasul","item":"Roast beef de salmão","categoria":"Sashimis e Sushis","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":64.9},{"mes":"outubro","loja":"zonasul","item":"Pedido para quantas pessoas?","categoria":"Vamos começar?","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":2,"pedidos":1,"valor":0.02},{"mes":"outubro","loja":"zonasul","item":"Camarão tempura roll","categoria":"Rolls","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":49.9},{"mes":"outubro","loja":"zonasul","item":"Dupla de barriga de salmão maçaricada","categoria":"Sashimis e Sushis","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":2,"pedidos":1,"valor":43.8},{"mes":"outubro","loja":"zonasul","item":"Escolha o Seu Molho ou Acompanhamento Extra","categoria":"Extras","tipo":"Total","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":2.01},{"mes":"outubro","loja":"barra","item":"24 Hot Skin","categoria":"Nossos Hots","tipo":"Parcial","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":36},{"mes":"outubro","loja":"zonasul","item":"Mix 20 Salmão","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"Problemas no veículo","qtde":2,"pedidos":1,"valor":179.78},{"mes":"outubro","loja":"zonasul","item":"Joe Mix Tradicional","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"Problemas no veículo","qtde":1,"pedidos":1,"valor":56},{"mes":"outubro","loja":"barra","item":"Bentô 2  Yakimechi com Peixe Agridoce","categoria":"Bentôs Especiais","tipo":"Total","motivo":"Pedido impróprio para consumo/uso","qtde":1,"pedidos":1,"valor":57.5},{"mes":"outubro","loja":"barra","item":"Anéis de lula","categoria":"Entradas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":45},{"mes":"outubro","loja":"zonasul","item":"Rodízio in House","categoria":"Combos para Compartilhar","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":165},{"mes":"outubro","loja":"zonasul","item":"Bentô 3  Yakisoba de Filé","categoria":"Bentôs Especiais","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":57.9},{"mes":"outubro","loja":"zonasul","item":"Mix 20 salmão, atum e camarão + mini harumaki de banana com canela","categoria":"Promoções","tipo":"Total","motivo":"Problemas no veículo","qtde":1,"pedidos":1,"valor":87.91},{"mes":"outubro","loja":"zonasul","item":"Joe Mix Tradicional","categoria":"Queridinhos do Manekineko :)","tipo":"Total","motivo":"Cliente não localizado","qtde":1,"pedidos":1,"valor":140.5},{"mes":"setembro","loja":"zonasul","item":"Mix 20 Especial do Chefe","categoria":"Queridinhos do Manekineko :)","tipo":"Parcial","motivo":"O pedido veio revirado/violado","qtde":1,"pedidos":1,"valor":90},{"mes":"setembro","loja":"barra","item":"Brownie com sorvete","categoria":"Sobremesas","tipo":"Parcial","motivo":"Parte do item ou integrante de um grupo não foi enviado","qtde":1,"pedidos":1,"valor":37}]};
+</script>
+<script>
+function initDashboard(){
+const RAW = window.__LIVE_RAW || window.__MANEKINEKO_SNAPSHOT__;
+const DATA = RAW.DATA, STORES = RAW.STORES, METRICS = RAW.METRICS;
+const CANCEL = RAW.CANCEL || { meses: [], resumo: {}, detalhe: {}, periodos: {}, motivos: {} };
+const ITENS_CANCEL = RAW.ITENS_CANCEL || [];
+const NETWORK_ID = 'rede-toda';
+const MONTH_ORDER = {novembro25:0,dezembro25:1,janeiro:2,fevereiro:3,marco:4,abril:5,maio:6,junho:7,julho:8,agosto:9,setembro:10,outubro:11,novembro:12};
+const MONTH_LABEL = {novembro25:'Nov/25',dezembro25:'Dez/25',janeiro:'Janeiro',fevereiro:'Fevereiro',marco:'Março',abril:'Abril',maio:'Maio',junho:'Junho',julho:'Julho',agosto:'Agosto',setembro:'Setembro',outubro:'Outubro',novembro:'Novembro'};
+const ALL_PARTIAL_PERIODS = ['7d','14d','21d'];
+function sortMonths(list){ return [...new Set(list)].sort((a,b)=>(MONTH_ORDER[a]??99)-(MONTH_ORDER[b]??99)); }
+
+function formatNumberPtBR(value, decimals){
+  if(value===undefined||value===null||isNaN(value)) return '—';
+  var neg = value < 0;
+  var v = Math.abs(value);
+  var factor = Math.pow(10, decimals);
+  var rounded = Math.round(v * factor) / factor;
+  var fixed = rounded.toFixed(decimals);
+  var parts = fixed.split('.');
+  var intPart = parts[0];
+  var decPart = parts.length > 1 ? parts[1] : '';
+  var groups = [];
+  while(intPart.length > 3){ groups.unshift(intPart.slice(-3)); intPart = intPart.slice(0, -3); }
+  groups.unshift(intPart);
+  var withGroups = groups.join('.');
+  var result = withGroups + (decimals > 0 ? ',' + decPart : '');
+  return (neg ? '-' : '') + result;
+}
+function fmt(val, kind){
+  if(val===undefined||val===null||isNaN(val)) return '—';
+  if(kind==='money') return 'R$ ' + formatNumberPtBR(val, 2);
+  if(kind==='pct') return formatNumberPtBR(val, 2) + '%';
+  return formatNumberPtBR(Math.round(val), 0);
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function metricInfo(id){ return METRICS.find(m=>m.id===id); }
+function storeInfo(id){ return STORES.find(s=>s.id===id); }
+function pctChange(a,b){ if(!a) return null; return ((b-a)/Math.abs(a))*100; }
+function deltaBits(d){
+  const cls = d>0.05?'up':(d<-0.05?'down':'flat');
+  const arrow = d>0.05?'▲':(d<-0.05?'▼':'▬');
+  return {cls, arrow};
+}
+
+function storesWithData(period, month){ return STORES.filter(s => DATA[s.id][period] && DATA[s.id][period][month]); }
+function networkRollup(rows){
+  const sum = k => rows.reduce((a,r)=>a+(r[k]||0),0);
+  const vendas = sum('vendas'), gmv = sum('gmv'), novos = sum('novos'),
+        visitas = sum('visitas'), promo = sum('promo'), subifood = sum('subifood');
+  return {
+    vendas, gmv, novos, visitas, promo, subifood,
+    tm: vendas? gmv/vendas : 0,
+    conversao: visitas? (vendas/visitas*100) : 0,
+    budget: gmv? (promo/gmv*100) : 0,
+    cpo: vendas? (promo/vendas) : 0,
+    roi: promo? (gmv/promo - 1) : 0
+  };
+}
+function getScopeData(storeId, period, month){
+  if(storeId===NETWORK_ID) return networkRollup(storesWithData(period, month).map(s=>DATA[s.id][period][month]));
+  return (DATA[storeId][period] && DATA[storeId][period][month]) || null;
+}
+function discoverFechadoMonths(){
+  const set = new Set();
+  STORES.forEach(s=>{ const b=DATA[s.id].closed; if(b) Object.keys(b).forEach(m=>set.add(m)); });
+  return sortMonths([...set]);
+}
+function discoverPartialMonths(){
+  const set = new Set();
+  STORES.forEach(s=>ALL_PARTIAL_PERIODS.forEach(p=>{ const b=DATA[s.id][p]; if(b) Object.keys(b).forEach(m=>set.add(m)); }));
+  return sortMonths([...set]);
+}
+const MONTHS = discoverFechadoMonths();
+const PARTIAL_MONTHS = discoverPartialMonths();
+
+/* ---------------- store <select> builder ---------------- */
+function buildStoreSelect(sel){
+  sel.innerHTML = '';
+  const optNet = document.createElement('option');
+  optNet.value = NETWORK_ID; optNet.textContent = '🌐 Rede Toda (Barra + Zona Sul)';
+  sel.appendChild(optNet);
+  STORES.forEach(s=>{
+    const o = document.createElement('option');
+    o.value = s.id; o.textContent = 'Manekineko · ' + s.unit;
+    sel.appendChild(o);
+  });
+}
+function scopeLabel(storeId){
+  if(storeId===NETWORK_ID) return 'Rede Toda';
+  const s = storeInfo(storeId); return s ? s.unit : storeId;
+}
+
+/* ---------------- tiny SVG chart helpers ---------------- */
+const CHART_FONT = "font-family='Manrope, sans-serif'";
+function wrapLabel(t){ return t; }
+function svgBarChart(el, {labels, values, colors, fmtKind}){
+  const W=640,H=250, padL=54,padR=16,padT=18,padB=44;
+  const innerW=W-padL-padR, innerH=H-padT-padB;
+  const maxV = Math.max(...values, 0.0001);
+  const barGap = innerW/values.length;
+  const barW = Math.min(90, barGap*0.5);
+  let bars='', labelsSvg='', gridSvg='';
+  const steps=4;
+  for(let i=0;i<=steps;i++){
+    const y = padT + innerH - (innerH*i/steps);
+    const val = maxV*i/steps;
+    gridSvg += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#E6E1D8" stroke-width="1"/>`;
+    gridSvg += `<text x="${padL-8}" y="${y+4}" font-size="10" fill="#8b857e" text-anchor="end" ${CHART_FONT}>${fmt(val,fmtKind).replace('R$ ','')}</text>`;
+  }
+  values.forEach((v,i)=>{
+    const x = padL + barGap*i + (barGap-barW)/2;
+    const h = innerH * (v/maxV);
+    const y = padT + innerH - h;
+    bars += `<rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="7" fill="${colors[i]}"/>`;
+    bars += `<text x="${x+barW/2}" y="${y-6}" font-size="11" font-weight="700" text-anchor="middle" fill="#20201D" ${CHART_FONT}>${fmt(v,fmtKind)}</text>`;
+    labelsSvg += `<text x="${x+barW/2}" y="${H-padB+18}" font-size="10.5" text-anchor="middle" fill="#5c5a55" ${CHART_FONT}>${esc(wrapLabel(labels[i]))}</text>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${gridSvg}${bars}${labelsSvg}</svg>`;
+}
+function svgLineChart(el, {labels, series, fmtKind}){
+  const W=640,H=250, padL=54,padR=16,padT=18,padB=36;
+  const innerW=W-padL-padR, innerH=H-padT-padB;
+  var all = [];
+  for (var si_ = 0; si_ < series.length; si_++) all = all.concat(series[si_].values);
+  const maxV = Math.max(...all)*1.12;
+  const minV = Math.min(0, Math.min(...all));
+  const stepX = innerW/(labels.length-1||1);
+  const yFor = v => padT + innerH - (innerH*(v-minV)/((maxV-minV)||1));
+  const xFor = i => padL + stepX*i;
+  let grid='', axisLabels='';
+  const steps=4;
+  for(let i=0;i<=steps;i++){
+    const val = minV + (maxV-minV)*i/steps;
+    const y = yFor(val);
+    grid += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#E6E1D8" stroke-width="1"/>`;
+    grid += `<text x="${padL-8}" y="${y+4}" font-size="10" fill="#8b857e" text-anchor="end" ${CHART_FONT}>${fmt(val,fmtKind).replace('R$ ','')}</text>`;
+  }
+  labels.forEach((l,i)=>{
+    if(labels.length>8 && i%2===1) return;
+    axisLabels += `<text x="${xFor(i)}" y="${H-10}" font-size="10" text-anchor="middle" fill="#5c5a55" ${CHART_FONT}>${esc(l)}</text>`;
+  });
+  let lines='', dots='', legend='';
+  series.forEach((s)=>{
+    let pts = s.values.map((v,i)=>`${xFor(i)},${yFor(v)}`).join(' ');
+    lines += `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s.values.forEach((v,i)=>{ dots += `<circle cx="${xFor(i)}" cy="${yFor(v)}" r="3.5" fill="${s.color}"/>`; });
+    if(series.length>1) legend += `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px;font-size:11.5px;color:#5c5a55"><span style="width:9px;height:9px;border-radius:50%;background:${s.color};display:inline-block"></span>${esc(s.name)}</span>`;
+  });
+  el.innerHTML = `${series.length>1?`<div style="margin-bottom:6px">${legend}</div>`:''}<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${grid}${lines}${dots}${axisLabels}</svg>`;
+}
+
+/* ---------------- KPI tile ---------------- */
+function kpiTile(label, val, fmtKind, prevVal){
+  let deltaHtml = '';
+  if(prevVal!=null && val!=null){
+    const d = pctChange(prevVal, val);
+    if(d!=null && isFinite(d)){
+      const {cls,arrow} = deltaBits(d);
+      deltaHtml = `<div class="delta ${cls}">${arrow} ${formatNumberPtBR(Math.abs(d),1)}%</div>`;
+    }
+  }
+  return `<div class="kpi"><div class="lbl">${esc(label)}</div><div class="val">${fmt(val,fmtKind)}</div>${deltaHtml}</div>`;
+}
+
+/* ================= MÊS FECHADO ================= */
+let fechadoMonth = MONTHS[MONTHS.length-1];
+document.getElementById('fechado-month-seg').innerHTML = MONTHS.map(m=>
+  `<button data-m="${m}" class="${m===fechadoMonth?'on':''}">${MONTH_LABEL[m]||m}</button>`
+).join('');
+document.getElementById('fechado-month-seg').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  fechadoMonth = b.dataset.m; renderFechado();
+});
+
+function renderFechado(){
+  document.querySelectorAll('#fechado-month-seg button').forEach(b=>b.classList.toggle('on', b.dataset.m===fechadoMonth));
+  const storeId = currentStore();
+  const idx = MONTHS.indexOf(fechadoMonth);
+  const prevMonth = idx>0 ? MONTHS[idx-1] : null;
+  const cur = getScopeData(storeId, 'closed', fechadoMonth) || {};
+  const prev = prevMonth ? getScopeData(storeId, 'closed', prevMonth) : null;
+  document.getElementById('fechado-kpis').innerHTML = METRICS.map(m=>
+    kpiTile(m.label, cur[m.id], m.fmt, prev ? prev[m.id] : null)
+  ).join('');
+
+  // line chart: GMV evolution across all closed months, for current scope
+  const lineVals = MONTHS.map(m => { const d = getScopeData(storeId,'closed',m); return d ? d.gmv : null; });
+  svgLineChart(document.getElementById('fechado-line'), {
+    labels: MONTHS.map(m=>(MONTH_LABEL[m]||m).slice(0,3)),
+    series: [{name:'GMV', color:'#093F49', values: lineVals.map(v=>v||0)}],
+    fmtKind: 'money'
+  });
+
+  // bar chart: store comparison for selected month
+  const barraV = (DATA.barra.closed[fechadoMonth]||{}).gmv || 0;
+  const zonasulV = (DATA.zonasul.closed[fechadoMonth]||{}).gmv || 0;
+  svgBarChart(document.getElementById('fechado-bar'), {
+    labels: ['Barra da Tijuca','Zona Sul'], values: [barraV, zonasulV],
+    colors: ['#093F49','#D18C6C'], fmtKind: 'money'
+  });
+}
+
+/* ================= PARCIAL ================= */
+let parcialMonth = PARTIAL_MONTHS[PARTIAL_MONTHS.length-1];
+let parcialPeriod = '7d';
+document.getElementById('parcial-month-seg').innerHTML = PARTIAL_MONTHS.map(m=>
+  `<button data-m="${m}" class="${m===parcialMonth?'on':''}">${MONTH_LABEL[m]||m}</button>`
+).join('');
+document.getElementById('parcial-period-seg').innerHTML = ALL_PARTIAL_PERIODS.map((p,i)=>
+  `<button data-p="${p}" class="${p===parcialPeriod?'on':''}">Dias 01–${String(parseInt(p,10)).padStart(2,'0')}</button>`
+).join('');
+document.getElementById('parcial-month-seg').addEventListener('click', e=>{
+  const b=e.target.closest('button'); if(!b) return; parcialMonth=b.dataset.m; renderParcial();
+});
+document.getElementById('parcial-period-seg').addEventListener('click', e=>{
+  const b=e.target.closest('button'); if(!b) return; parcialPeriod=b.dataset.p; renderParcial();
+});
+function renderParcial(){
+  document.querySelectorAll('#parcial-month-seg button').forEach(b=>b.classList.toggle('on', b.dataset.m===parcialMonth));
+  document.querySelectorAll('#parcial-period-seg button').forEach(b=>b.classList.toggle('on', b.dataset.p===parcialPeriod));
+  const storeId = currentStore();
+  const idx = PARTIAL_MONTHS.indexOf(parcialMonth);
+  const prevMonth = idx>0 ? PARTIAL_MONTHS[idx-1] : null;
+  const cur = getScopeData(storeId, parcialPeriod, parcialMonth) || {};
+  const prev = prevMonth ? getScopeData(storeId, parcialPeriod, prevMonth) : null;
+  document.getElementById('parcial-kpis').innerHTML = METRICS.map(m=>
+    kpiTile(m.label, cur[m.id], m.fmt, prev ? prev[m.id] : null)
+  ).join('');
+}
+
+/* ================= CANCELAMENTOS ================= */
+let cancelMonth = CANCEL.meses[CANCEL.meses.length-1];
+function renderCancelMonthSeg(){
+  document.getElementById('cancel-month-seg').innerHTML = CANCEL.meses.map(m=>
+    `<button data-m="${m}" class="${m===cancelMonth?'on':''}">${MONTH_LABEL[m]||m}</button>`
+  ).join('');
+}
+renderCancelMonthSeg();
+document.getElementById('cancel-month-seg').addEventListener('click', e=>{
+  const b=e.target.closest('button'); if(!b) return; cancelMonth=b.dataset.m; renderCancelamentos();
+});
+function renderCancelamentos(){
+  if(!CANCEL.meses.length){
+    document.getElementById('cancel-kpis').innerHTML = '<div class="empty-state">Sem dados de cancelamento.</div>';
+    document.getElementById('cancel-detalhe-table').innerHTML = '';
+    document.getElementById('cancel-motivos-card').style.display = 'none';
+    return;
+  }
+  document.querySelectorAll('#cancel-month-seg button').forEach(b=>b.classList.toggle('on', b.dataset.m===cancelMonth));
+  const periodo = CANCEL.periodos[cancelMonth] || {};
+  const resumo = CANCEL.resumo[cancelMonth] || {};
+  const total = resumo.total || networkRollupCancel(resumo);
+  document.getElementById('cancel-kpis').innerHTML = [
+    kpiTile('Cancelamentos (rede)', total.canc, 'int'),
+    kpiTile('Taxa (rede)', total.taxa, 'pct'),
+    kpiTile('Barra da Tijuca', (resumo.barra||{}).canc, 'int'),
+    kpiTile('Zona Sul', (resumo.zonasul||{}).canc, 'int')
+  ].join('') + (periodo.parcial ? `<div class="kpi"><div class="lbl">Período</div><div class="val" style="font-size:.95rem">${esc(periodo.label||'')}</div><div class="delta flat">parcial</div></div>` : '');
+
+  const detalhe = CANCEL.detalhe[cancelMonth] || {};
+  let rows = '';
+  ['barra','zonasul'].forEach(sid=>{
+    const d = detalhe[sid];
+    if(!d) return;
+    rows += `<tr><td class="store">${esc(scopeLabel(sid))}</td><td>${fmt(d.canc,'int')}</td><td>${fmt(d.taxa,'pct')}</td><td>${fmt(d.reembolso,'money')}</td><td>${esc(d.origem)}</td><td>${esc(d.estagio)}</td></tr>`;
+  });
+  document.getElementById('cancel-detalhe-table').innerHTML =
+    `<thead><tr><th>Loja</th><th>Cancelamentos</th><th>Taxa</th><th>Reembolsado</th><th>Origem principal</th><th>Estágio principal</th></tr></thead><tbody>${rows || '<tr><td colspan="6" class="empty-state">Sem detalhe para este mês.</td></tr>'}</tbody>`;
+
+  const motivos = CANCEL.motivos[cancelMonth];
+  const motivosCard = document.getElementById('cancel-motivos-card');
+  if(motivos && motivos.length){
+    motivosCard.style.display = '';
+    document.getElementById('cancel-motivos-sub').textContent = 'Mês selecionado: ' + (MONTH_LABEL[cancelMonth]||cancelMonth);
+    let mrows = motivos.map(m=>
+      `<tr><td>${esc(m.motivo)}</td><td>${fmt(m.perStore.barra||0,'int')}</td><td>${fmt(m.perStore.zonasul||0,'int')}</td><td><b>${fmt(m.total,'int')}</b></td></tr>`
+    ).join('');
+    document.getElementById('cancel-motivos-table').innerHTML =
+      `<thead><tr><th>Motivo</th><th>Barra da Tijuca</th><th>Zona Sul</th><th>Total</th></tr></thead><tbody>${mrows}</tbody>`;
+  } else {
+    motivosCard.style.display = 'none';
+  }
+}
+function networkRollupCancel(resumo){
+  const b = resumo.barra || {canc:0,taxa:0}, z = resumo.zonasul || {canc:0,taxa:0};
+  return { canc: (b.canc||0)+(z.canc||0), taxa: null };
+}
+
+/* ================= ITENS CANCELADOS ================= */
+let itensStore = 'all';
+let itensMonth = 'all';
+function itensMonthsAvailable(){ return sortMonths(ITENS_CANCEL.map(r=>r.mes)); }
+function renderItensFilters(){
+  const months = itensMonthsAvailable();
+  document.getElementById('itens-store-seg').innerHTML = ['all','barra','zonasul'].map(sid=>
+    `<button data-s="${sid}" class="${sid===itensStore?'on':''}">${sid==='all'?'Todas':scopeLabel(sid)}</button>`
+  ).join('');
+  document.getElementById('itens-month-seg').innerHTML = ['all'].concat(months).map(m=>
+    `<button data-m="${m}" class="${m===itensMonth?'on':''}">${m==='all'?'Todos':(MONTH_LABEL[m]||m)}</button>`
+  ).join('');
+}
+renderItensFilters();
+document.getElementById('itens-store-seg').addEventListener('click', e=>{
+  const b=e.target.closest('button'); if(!b) return; itensStore=b.dataset.s; renderItens();
+});
+document.getElementById('itens-month-seg').addEventListener('click', e=>{
+  const b=e.target.closest('button'); if(!b) return; itensMonth=b.dataset.m; renderItens();
+});
+function renderItens(){
+  document.querySelectorAll('#itens-store-seg button').forEach(b=>b.classList.toggle('on', b.dataset.s===itensStore));
+  document.querySelectorAll('#itens-month-seg button').forEach(b=>b.classList.toggle('on', b.dataset.m===itensMonth));
+  let regs = ITENS_CANCEL.filter(r => (itensStore==='all'||r.loja===itensStore) && (itensMonth==='all'||r.mes===itensMonth));
+
+  const totalQtde = regs.reduce((a,r)=>a+r.qtde,0);
+  const totalValor = regs.reduce((a,r)=>a+r.valor,0);
+  const totalPedidos = regs.reduce((a,r)=>a+r.pedidos,0);
+  const totalParcial = regs.filter(r=>r.tipo==='Parcial').length;
+  document.getElementById('itens-kpis').innerHTML = [
+    kpiTile('Itens afetados', totalQtde, 'int'),
+    kpiTile('Pedidos', totalPedidos, 'int'),
+    kpiTile('Valor bruto', totalValor, 'money'),
+    kpiTile('Linhas "Parcial"', totalParcial, 'int')
+  ].join('');
+
+  const byItem = {};
+  regs.forEach(r=>{ byItem[r.item] = (byItem[r.item]||0) + r.qtde; });
+  const topItems = Object.keys(byItem).map(k=>({item:k, qtde:byItem[k]})).sort((a,b)=>b.qtde-a.qtde).slice(0,8);
+  if(topItems.length){
+    svgBarChart(document.getElementById('itens-bar'), {
+      labels: topItems.map(i=>i.item.length>16? i.item.slice(0,15)+'…' : i.item),
+      values: topItems.map(i=>i.qtde), colors: topItems.map((_,i)=> i%2? '#D18C6C':'#093F49'), fmtKind:'int'
+    });
+  } else {
+    document.getElementById('itens-bar').innerHTML = '<div class="empty-state">Sem itens para este filtro.</div>';
+  }
+
+  const totalTipo = regs.filter(r=>r.tipo==='Total').reduce((a,r)=>a+r.qtde,0);
+  const parcialTipo = regs.filter(r=>r.tipo==='Parcial').reduce((a,r)=>a+r.qtde,0);
+  if(totalTipo||parcialTipo){
+    svgBarChart(document.getElementById('itens-tipo-bar'), {
+      labels: ['Total','Parcial'], values: [totalTipo, parcialTipo], colors: ['#093F49','#D18C6C'], fmtKind:'int'
+    });
+  } else {
+    document.getElementById('itens-tipo-bar').innerHTML = '<div class="empty-state">Sem itens para este filtro.</div>';
+  }
+
+  const sorted = regs.slice().sort((a,b)=> (MONTH_ORDER[b.mes]??0)-(MONTH_ORDER[a.mes]??0));
+  const rows = sorted.slice(0,200).map(r=>
+    `<tr><td>${esc(MONTH_LABEL[r.mes]||r.mes)}</td><td>${esc(scopeLabel(r.loja))}</td><td>${esc(r.item)}</td><td>${esc(r.categoria)}</td><td>${esc(r.tipo)}</td><td>${esc(r.motivo)}</td><td>${fmt(r.qtde,'int')}</td><td>${fmt(r.valor,'money')}</td></tr>`
+  ).join('');
+  document.getElementById('itens-table').innerHTML =
+    `<thead><tr><th>Mês</th><th>Loja</th><th>Item</th><th>Categoria</th><th>Tipo</th><th>Motivo</th><th>Qtde</th><th>Valor</th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="empty-state">Sem itens para este filtro.</td></tr>'}</tbody>`;
+}
+
+/* ---------------- store select + tabs wiring ---------------- */
+const storeSelectEl = document.getElementById('storeSelect');
+buildStoreSelect(storeSelectEl);
+function currentStore(){ return storeSelectEl.value || NETWORK_ID; }
+storeSelectEl.addEventListener('change', renderAll);
+
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+  });
+});
+
+function renderAll(){
+  try { renderFechado(); } catch(e){ console.error('renderFechado falhou:', e); }
+  try { renderParcial(); } catch(e){ console.error('renderParcial falhou:', e); }
+  try { renderCancelMonthSeg(); renderCancelamentos(); } catch(e){ console.error('renderCancelamentos falhou:', e); }
+  try { renderItensFilters(); renderItens(); } catch(e){ console.error('renderItens falhou:', e); }
+}
+renderAll();
+
+window.__manekinekoRerender = renderAll;
+}
+
+function startDashboardSafely(){
+  try { initDashboard(); }
+  catch(e){ console.error('[manekineko] initDashboard falhou:', e); }
+}
+startDashboardSafely();
+
+(function hideFallbackBanner(){
+  const b = document.getElementById('js-fallback-banner');
+  if(b) b.style.display = 'none';
+})();
+
+</script>
+<script src="../assets/live/manekineko.js"></script>
+</body>
+</html>

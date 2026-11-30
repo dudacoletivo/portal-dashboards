@@ -10,7 +10,7 @@ web
 
 Primary user: the Agência Coletivo team (the agency itself), using each client's dashboard internally to monitor and report on that client's marketing performance. Each dashboard is also directly reachable by the client (restaurant owner/manager) via their own password, but the agency team is the one driving day-to-day use and the decisions made from the data.
 
-Clients today are restaurants/food businesses: Pato com Laranja, Spesso, Sunomono, Cumbuca, Garami/Kimura/Ipoke, Tapí Tapioca, Delli Jardim, Bubbeleh.
+Clients today are restaurants/food businesses: Pato com Laranja, Spesso, Sunomono, Cumbuca, Garami/Kimura/Ipoke, Tapí Tapioca, Delli Jardim, Bubbeleh, Manekineko.
 
 ## Product Purpose
 

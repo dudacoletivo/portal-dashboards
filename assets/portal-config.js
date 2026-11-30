@@ -65,6 +65,14 @@ const PORTAL_CLIENTS = [
     color: '#C2410C',
     logo: 'assets/logos/bubbeleh.png',
     passwordHash: '5c14c7b5c237d175addce10c03591fdf2b6e9d0edf1d47b8e2f1f9ad30f60057'
+  },
+  {
+    slug: 'manekineko',
+    name: 'Manekineko',
+    file: 'clientes/manekineko.html',
+    color: '#093F49',
+    logo: 'assets/logos/manekineko.png',
+    passwordHash: 'e6143245ca1f9db2b0111b0aebb034a90ea43da6efbe670c9b5b4d0f55e6b48e'
   }
 ];
 
