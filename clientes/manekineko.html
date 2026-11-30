@@ -220,6 +220,25 @@ no navegador (Safari/Chrome).</div></noscript>
       </div>
       <div class="kpirow" id="parcial-kpis"></div>
     </div>
+    <div class="card">
+      <div class="grid2">
+        <div>
+          <h2>Evolução parcial de GMV</h2>
+          <p class="sub" id="parcial-line-sub"></p>
+          <div class="chartbox" id="parcial-line"></div>
+        </div>
+        <div>
+          <h2>Barra da Tijuca × Zona Sul</h2>
+          <p class="sub" id="parcial-bar-sub"></p>
+          <div class="chartbox" id="parcial-bar"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Comparativo com o mesmo corte do mês anterior</h2>
+      <p class="sub" id="parcial-compare-sub"></p>
+      <div style="overflow-x:auto;"><table id="parcial-compare-table"></table></div>
+    </div>
   </section>
 
   <!-- CANCELAMENTOS -->
@@ -524,6 +543,47 @@ function renderParcial(){
   document.getElementById('parcial-kpis').innerHTML = METRICS.map(m=>
     kpiTile(m.label, cur[m.id], m.fmt, prev ? prev[m.id] : null)
   ).join('');
+
+  const periodLabel = 'Dias 01–' + String(parseInt(parcialPeriod,10)).padStart(2,'0');
+
+  // line chart: GMV do corte selecionado, em todos os meses parciais disponíveis
+  const lineVals = PARTIAL_MONTHS.map(m => { const d = getScopeData(storeId,parcialPeriod,m); return d ? d.gmv : null; });
+  document.getElementById('parcial-line-sub').textContent = periodLabel + ' em cada mês.';
+  svgLineChart(document.getElementById('parcial-line'), {
+    labels: PARTIAL_MONTHS.map(m=>(MONTH_LABEL[m]||m).slice(0,3)),
+    series: [{name:'GMV', color:'#093F49', values: lineVals.map(v=>v||0)}],
+    fmtKind: 'money'
+  });
+
+  // bar chart: comparação por loja no mês+corte selecionados
+  const barraV = (getScopeData('barra',parcialPeriod,parcialMonth)||{}).gmv || 0;
+  const zonasulV = (getScopeData('zonasul',parcialPeriod,parcialMonth)||{}).gmv || 0;
+  document.getElementById('parcial-bar-sub').textContent = (MONTH_LABEL[parcialMonth]||parcialMonth) + ' · ' + periodLabel;
+  svgBarChart(document.getElementById('parcial-bar'), {
+    labels: ['Barra da Tijuca','Zona Sul'], values: [barraV, zonasulV],
+    colors: ['#093F49','#D18C6C'], fmtKind: 'money'
+  });
+
+  // tabela comparativa: mesmo corte, mês atual x mês anterior
+  document.getElementById('parcial-compare-sub').textContent = prevMonth
+    ? (MONTH_LABEL[prevMonth]||prevMonth) + ' (' + periodLabel + ') vs. ' + (MONTH_LABEL[parcialMonth]||parcialMonth) + ' (' + periodLabel + ')'
+    : 'Sem mês anterior disponível para este corte.';
+  if(prev){
+    const rows = METRICS.map(m=>{
+      const a = prev[m.id], b = cur[m.id];
+      const d = pctChange(a,b);
+      let deltaHtml = '<span class="delta flat">—</span>';
+      if(d!=null && isFinite(d)){
+        const {cls,arrow} = deltaBits(d);
+        deltaHtml = `<span class="delta ${cls}">${arrow} ${formatNumberPtBR(Math.abs(d),1)}%</span>`;
+      }
+      return `<tr><td class="store">${esc(m.label)}</td><td>${fmt(a,m.fmt)}</td><td>${fmt(b,m.fmt)}</td><td>${deltaHtml}</td></tr>`;
+    }).join('');
+    document.getElementById('parcial-compare-table').innerHTML =
+      `<thead><tr><th>Indicador</th><th>${esc((MONTH_LABEL[prevMonth]||prevMonth))} (${periodLabel})</th><th>${esc((MONTH_LABEL[parcialMonth]||parcialMonth))} (${periodLabel})</th><th>Variação</th></tr></thead><tbody>${rows}</tbody>`;
+  } else {
+    document.getElementById('parcial-compare-table').innerHTML = '<tbody><tr><td class="empty-state">Sem mês anterior disponível.</td></tr></tbody>';
+  }
 }
 
 /* ================= CANCELAMENTOS ================= */
