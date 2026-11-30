@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visão Geral · Painel Admin</title>
+<link rel="icon" type="image/jpeg" href="../assets/logos/agencia-coletivo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1b2430;
+    --ink-soft:#5b6675;
+    --ink-faint:#5b6675;
+    --bg:#f4f6fb;
+    --card:#ffffff;
+    --line:#e7ebf3;
+    --accent:#4f5eff;
+    --accent-soft:#eef0ff;
+    --good:#156b40;
+    --good-bg:#e7f6ee;
+    --bad:#c0392b;
+    --bad-bg:#fbeaea;
+    --shadow: 0 1px 2px rgba(16,38,73,.05), 0 8px 24px rgba(16,38,73,.08);
+    --shadow-lg: 0 4px 10px rgba(16,38,73,.06), 0 20px 40px rgba(16,38,73,.12);
+    --radius: 22px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Manrope','Segoe UI',Candara,Optima,Arial,sans-serif;
+    background:
+      radial-gradient(560px 340px at 8% 0%, rgba(79,94,255,.07), transparent 60%),
+      radial-gradient(620px 380px at 96% 18%, rgba(200,67,61,.06), transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    min-height:100vh;
+    position:relative;
+    overflow-x:hidden;
+  }
+  .deco{ position:absolute; border-radius:50%; filter:blur(60px); pointer-events:none; z-index:0; }
+  .deco-1{ width:340px; height:340px; top:-120px; left:-120px; background:rgba(79,94,255,.12); }
+  .deco-2{ width:300px; height:300px; bottom:-100px; right:-80px; background:rgba(248,158,38,.12); }
+
+  .wrap{ max-width:1360px; margin:0 auto; padding:84px 24px 60px; width:100%; position:relative; z-index:1; }
+
+  .admin-badge{
+    position:fixed; top:16px; right:16px; z-index:50;
+    display:flex; align-items:center; gap:8px;
+    background:#fff; border-radius:999px; padding:8px 10px 8px 16px;
+    box-shadow:var(--shadow); font-size:12.5px; font-weight:700; color:var(--ink-soft);
+  }
+  .admin-badge span.dot{ width:7px; height:7px; border-radius:50%; background:var(--good); display:inline-block; }
+  .admin-badge button, .admin-badge a{
+    font-family:inherit; font-size:12.5px; font-weight:700; color:#fff; background:#221F1D;
+    border:none; padding:8px 16px; border-radius:999px; cursor:pointer; opacity:.88; transition:opacity .15s ease;
+    text-decoration:none; display:inline-flex; align-items:center;
+  }
+  .admin-badge button:hover, .admin-badge a:hover{ opacity:1; }
+
+  header.hero{ text-align:center; margin-bottom:36px; }
+  .hero-title-row{ display:flex; flex-direction:column; align-items:center; gap:10px; margin:0 0 8px; }
+  header.hero h1{ margin:0; font-size:32px; font-weight:800; letter-spacing:-.02em; color:#12172a; }
+  .hero-tag{
+    display:inline-flex; align-items:center; gap:6px;
+    font-size:11.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--good); background:var(--good-bg); padding:5px 12px 5px 10px; border-radius:999px;
+  }
+  .hero-tag .dot{ width:6px; height:6px; border-radius:50%; background:var(--good); display:inline-block; }
+  header.hero p{ margin:0 0 18px; color:var(--ink-soft); font-size:15px; font-weight:500; }
+
+  .toolbar{ display:flex; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap; margin-bottom:8px; }
+  .progress-pill{
+    font-size:12.5px; font-weight:700; color:var(--ink-soft); background:#fff;
+    border:1px solid var(--line); padding:7px 16px; border-radius:999px; box-shadow:var(--shadow);
+    display:inline-flex; align-items:center; gap:8px;
+  }
+  .progress-pill .bar{ width:90px; height:5px; border-radius:99px; background:var(--line); overflow:hidden; }
+  .progress-pill .bar i{ display:block; height:100%; background:linear-gradient(90deg,var(--accent),#ff8a5b); border-radius:99px; transition:width .25s ease; width:0%; }
+  .btn-refresh{
+    font-family:inherit; font-size:13px; font-weight:800; color:#fff; background:var(--accent);
+    border:none; padding:10px 22px; border-radius:999px; cursor:pointer; box-shadow:0 10px 20px rgba(16,38,73,.18);
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .btn-refresh:hover{ transform:translateY(-1px); box-shadow:0 14px 26px rgba(16,38,73,.24); }
+  .btn-refresh:disabled{ opacity:.55; cursor:default; transform:none; }
+
+  .grid{
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(360px,1fr)); gap:22px; margin-top:28px;
+  }
+
+  .brand-card{
+    background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow);
+    border:1.5px solid var(--line); overflow:hidden; position:relative;
+    transition: box-shadow .2s ease, transform .2s ease;
+    display:flex; flex-direction:column;
+  }
+  .brand-card.is-ready{ box-shadow:var(--shadow-lg); }
+  .brand-card.is-ready:hover{ transform:translateY(-3px); }
+  .brand-card .top-accent{ height:5px; width:100%; background:var(--card-color,var(--accent)); }
+
+  .brand-head{ display:flex; align-items:center; gap:14px; padding:20px 22px 14px; }
+  .avatar{
+    width:52px; height:52px; border-radius:16px; display:flex; align-items:center; justify-content:center;
+    color:#fff; font-weight:800; font-size:18px; background:var(--card-color,var(--accent));
+    overflow:hidden; flex-shrink:0; box-shadow:0 6px 16px rgba(16,38,73,.14);
+  }
+  .avatar.has-logo{ background:#fff; padding:6px; box-shadow:0 6px 16px rgba(16,38,73,.1), inset 0 0 0 1px rgba(16,38,73,.06); }
+  .avatar img{ width:100%; height:100%; object-fit:contain; border-radius:9px; }
+  .brand-name{ font-size:16.5px; font-weight:800; color:#12172a; letter-spacing:-.01em; }
+  .brand-status{ font-size:11.5px; font-weight:700; color:var(--ink-faint); margin-top:2px; display:flex; align-items:center; gap:5px; }
+  .brand-status .sdot{ width:6px; height:6px; border-radius:50%; background:var(--ink-faint); display:inline-block; flex-shrink:0; }
+  .brand-status.ok .sdot{ background:var(--good); }
+  .brand-status.ok{ color:var(--good); }
+  .brand-status.err .sdot{ background:var(--bad); }
+  .brand-status.err{ color:var(--bad); }
+  .brand-status.snap .sdot{ background:#b8860b; }
+  .brand-status.snap{ color:#8a6d1a; }
+
+  .sections{ padding:0 22px 20px; display:flex; flex-direction:column; gap:14px; flex:1; }
+  .section-block{ background:#fafbfd; border:1px solid var(--line); border-radius:16px; padding:14px 16px; }
+  .section-head{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:10px; gap:8px; }
+  .section-head .st{ font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint); }
+  .section-head .sp{ font-size:12px; font-weight:700; color:var(--card-color,var(--accent)); text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60%; }
+
+  .tiles{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tile{ background:#fff; border:1px solid var(--line); border-radius:12px; padding:9px 6px 8px; text-align:center; }
+  .tile .tlbl{ font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-faint); margin-bottom:3px; }
+  .tile .tval{ font-size:13.5px; font-weight:800; color:#12172a; line-height:1.25; word-break:break-word; }
+
+  .skeleton{ position:relative; overflow:hidden; background:#eef0f5; border-radius:8px; color:transparent !important; }
+  .skeleton::after{
+    content:""; position:absolute; inset:0;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent);
+    animation: shimmer 1.3s infinite;
+  }
+  @keyframes shimmer{ from{ transform:translateX(-100%);} to{ transform:translateX(100%);} }
+  .tile.skeleton .tval{ height:14px; }
+
+  .error-note{
+    font-size:12px; color:var(--bad); background:var(--bad-bg); border-radius:10px;
+    padding:9px 12px; display:flex; align-items:center; gap:6px; font-weight:600;
+  }
+
+  footer.foot{ text-align:center; font-size:12px; color:var(--ink-soft); padding:24px; position:relative; z-index:1; }
+
+  @media (max-width:760px){
+    .wrap{ padding-top:96px; }
+    .grid{ grid-template-columns:1fr; }
+    .tiles{ grid-template-columns:repeat(3,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="deco deco-1"></div>
+<div class="deco deco-2"></div>
+
+<div class="admin-badge">
+  <span class="dot"></span> Modo admin
+  <a href="painel.html">← Painel admin</a>
+  <button type="button" id="adminLogoutBtn">Sair</button>
+</div>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="hero-title-row">
+      <h1>Visão Geral de Todas as Marcas</h1>
+      <span class="hero-tag"><span class="dot"></span>Mês fechado &amp; parcial · tempo real</span>
+    </div>
+    <p>Um retrato rápido de cada marca — sem entrar dashboard por dashboard</p>
+  </header>
+
+  <div class="toolbar">
+    <button class="btn-refresh" id="refreshAllBtn" type="button">🔄 Atualizar tudo</button>
+    <span class="progress-pill" id="progressPill">
+      <span id="progressText">carregando 0 / 0</span>
+      <span class="bar"><i id="progressBar"></i></span>
+    </span>
+  </div>
+
+  <div class="grid" id="brandGrid"></div>
+</div>
+
+<footer class="foot">
+  Cada card carrega o dashboard real da marca (fora de tela) e lê os números já calculados por ele —
+  nunca refaz a leitura da planilha por conta própria, então nunca fica desatualizado em relação ao dashboard individual.
+</footer>
+
+<iframe id="loaderFrame" style="position:absolute;top:-9999px;left:-9999px;width:1280px;height:900px;border:0;" title="loader"></iframe>
+
+<script src="../assets/portal-config.js"></script>
+<script>
+if (!portalGetAdminSession()) {
+  window.location.replace('../index.html');
+} else {
+  document.getElementById('adminLogoutBtn').addEventListener('click', () => {
+    portalAdminLogout();
+    window.location.href = '../index.html';
+  });
+
+  /* ======================================================================
+     Config por marca: como abrir a aba certa, como garantir "Rede Toda" /
+     mês mais recente / corte parcial mais largo com dado, e onde ler os
+     números já renderizados pelo próprio dashboard (não refazemos nenhum
+     parser de planilha aqui — só lemos o que cada dashboard já calculou).
+     ====================================================================== */
+
+  function $(doc, sel) { return doc.querySelector(sel); }
+  function $all(doc, sel) { return Array.from(doc.querySelectorAll(sel)); }
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+  function fire(el, type) { if (el) el.dispatchEvent(new Event(type, { bubbles: true })); }
+
+  function clickTab(doc, sel) { const el = $(doc, sel); if (el) el.click(); }
+  function clickLast(doc, sel) { const els = $all(doc, sel); if (els.length) els[els.length - 1].click(); }
+  function setSelectLastOption(doc, id) {
+    const el = doc.getElementById(id);
+    if (!el || !el.options.length) return;
+    el.value = el.options[el.options.length - 1].value;
+    fire(el, 'change');
+  }
+  function ensureSelectValue(doc, id, value) {
+    const el = doc.getElementById(id);
+    if (!el) return;
+    if (el.value !== value) { el.value = value; fire(el, 'change'); }
+  }
+  function ensureChipActive(doc, containerSel, matchFn) {
+    const chip = $all(doc, containerSel).find(matchFn);
+    if (chip && !chip.classList.contains('active') && !chip.classList.contains('on')) chip.click();
+  }
+
+  // Testa opções (da mais larga/recente pra mais estreita/antiga) e fica com a primeira cujo
+  // valor-sonda não é vazio/zero/traço — cobre tanto o caso em que todas as janelas têm dado
+  // (fica com a mais larga) quanto o caso em que só a mais estreita tem dado ainda (ex.: mês
+  // em andamento com poucos dias), sem precisar saber de antemão qual é o caso.
+  function looksEmpty(text) {
+    if (!text) return true;
+    const t = text.trim();
+    if (!t || t === '—' || t === '-' || t === '0' || /^R\$\s?0([.,]0+)?$/.test(t)) return true;
+    return false;
+  }
+  // `pin`, se passado ({id, value}), é reaplicado depois de cada tentativa de janela — alguns
+  // dashboards reajustam o próprio select de mês/loja quando a janela escolhida não tem dado
+  // pra aquele mês (mesma lógica de "cai pro mês mais recente disponível" usada lá dentro), o
+  // que sem essa reasserção faria a gente ler um mês errado sem perceber.
+  async function pickBestOption_Select(doc, selectId, orderedValues, probeSel, pin) {
+    const el = doc.getElementById(selectId);
+    if (!el) return;
+    for (const v of orderedValues) {
+      if (!Array.from(el.options).some(o => o.value === v)) continue;
+      el.value = v; fire(el, 'change');
+      if (pin) ensureSelectValue(doc, pin.id, pin.value);
+      await sleep(140);
+      const probe = $(doc, probeSel);
+      if (probe && !looksEmpty(probe.textContent)) return;
+    }
+  }
+  async function pickBestOption_Buttons(doc, containerSel, probeSel, pin) {
+    const btns = $all(doc, containerSel);
+    for (let i = btns.length - 1; i >= 0; i--) {
+      btns[i].click();
+      if (pin) ensureSelectValue(doc, pin.id, pin.value);
+      await sleep(140);
+      const probe = $(doc, probeSel);
+      if (probe && !looksEmpty(probe.textContent)) return;
+    }
+  }
+
+  function readKpiList(doc, rowSel, itemSel, labelSel, valueSel) {
+    const row = $(doc, rowSel);
+    if (!row) return [];
+    return $all(row, itemSel).map(it => {
+      const l = it.querySelector(labelSel);
+      const v = it.querySelector(valueSel);
+      return { label: (l ? l.textContent : '').trim(), value: (v ? v.textContent : '').trim() };
+    });
+  }
+  function pick(list, keywords) {
+    const found = list.find(({ label }) => {
+      const low = label.toLowerCase();
+      return keywords.some(k => low.includes(k)) || low === 'tm';
+    });
+    return found ? found.value.replace(/ /g, ' ') : '—';
+  }
+  function kpis3(list) {
+    return {
+      pedidos: pick(list, ['pedido', 'venda']),
+      gmv: pick(list, ['gmv', 'fatur']),
+      tm: pick(list, ['ticket'])
+    };
+  }
+
+  // -------- definição por marca --------
+  const BRANDS = {
+    'delli': {
+      closed: async (doc) => {
+        clickTab(doc, '[data-tab="dashF"]');
+        await sleep(80);
+        clickLast(doc, '#dashFMonthSeg button');
+        await sleep(120);
+        const mes = ($(doc, '#dashFMonthSeg button.on') || {}).textContent || '';
+        const list = readKpiList(doc, '#dashFKpiRow', '.kpi', '.lbl', '.val');
+        return { periodo: mes, ...kpis3(list) };
+      },
+      parcial: async (doc) => {
+        clickTab(doc, '[data-tab="dashP"]');
+        await sleep(80);
+        clickLast(doc, '#dashPMonthSeg button');
+        await pickBestOption_Buttons(doc, '#dashPWindowSeg button', '#dashPKpiRow .kpi .val');
+        await sleep(120);
+        const mes = ($all(doc, '#dashPMonthSeg button').find(b => b.classList.contains('on')) || {}).textContent || '';
+        const win = ($all(doc, '#dashPWindowSeg button').find(b => b.classList.contains('on')) || {}).textContent || '';
+        const list = readKpiList(doc, '#dashPKpiRow', '.kpi', '.lbl', '.val');
+        return { periodo: [mes, win].filter(Boolean).join(' · '), ...kpis3(list) };
+      }
+    },
+    'bar-do-ge': null, // definido abaixo (igual Delli)
+    'spesso': {
+      closed: async (doc) => {
+        clickTab(doc, '[data-tab="mesfechado"]');
+        await sleep(80);
+        clickLast(doc, '#monthSeg button');
+        await sleep(120);
+        const mes = ($all(doc, '#monthSeg button').find(b => b.classList.contains('active')) || {}).textContent || '';
+        const list = readKpiList(doc, '#kpiGridMF', '.kpi', '.label', '.value');
+        return { periodo: mes, ...kpis3(list) };
+      },
+      parcial: async (doc) => {
+        clickTab(doc, '[data-tab="parcial"]');
+        await sleep(80);
+        clickLast(doc, '#parcialMonthSeg button');
+        await pickBestOption_Buttons(doc, '#periodSeg button', '#kpiGridParcial .kpi .value');
+        await sleep(120);
+        const mes = ($all(doc, '#parcialMonthSeg button').find(b => b.classList.contains('active')) || {}).textContent || '';
+        const win = ($all(doc, '#periodSeg button').find(b => b.classList.contains('active')) || {}).textContent || '';
+        const list = readKpiList(doc, '#kpiGridParcial', '.kpi', '.label', '.value');
+        return { periodo: [mes, win].filter(Boolean).join(' · '), ...kpis3(list) };
+      }
+    },
+    'bubbeleh': null, // definido abaixo (mesmo template da Spesso)
+    'garami-kimura-ipoke': {
+      closed: async (doc) => {
+        clickTab(doc, '[data-tab="fechado"]');
+        await sleep(80);
+        clickLast(doc, '#fechado-month-seg button');
+        ensureSelectValue(doc, 'fechado-store-sel', 'rede-toda');
+        await sleep(120);
+        const title = (doc.getElementById('fechado-kpi-title') || {}).textContent || '';
+        const list = readKpiList(doc, '#fechado-kpis', '.kpi', '.lbl', '.val');
+        return { periodo: title.replace(/^Resultado\s*—\s*/i, ''), ...kpis3(list) };
+      },
+      parcial: async (doc) => {
+        clickTab(doc, '[data-tab="parcial"]');
+        await sleep(80);
+        // #parcial-compare-seg já vem com o par mais recente ativo por padrão (lista em ordem
+        // decrescente, o mais novo primeiro) — ao contrário dos outros seletores de mês deste
+        // portal, aqui "clicar no último botão" pegaria o par MAIS ANTIGO, não o mais recente.
+        ensureSelectValue(doc, 'parcial-store-sel', 'rede-toda');
+        await pickBestOption_Buttons(doc, '#parcial-period-seg button', '#parcial-kpis .kpi .val');
+        await sleep(120);
+        const cmp = ($all(doc, '#parcial-compare-seg button').find(b => b.classList.contains('on')) || {}).textContent || '';
+        const corte = ($all(doc, '#parcial-period-seg button').find(b => b.classList.contains('on')) || {}).textContent || '';
+        const list = readKpiList(doc, '#parcial-kpis', '.kpi', '.lbl', '.val');
+        return { periodo: [cmp, corte].filter(Boolean).join(' · '), ...kpis3(list) };
+      }
+    },
+    'pato-com-laranja': {
+      closed: async (doc) => {
+        clickTab(doc, '[data-tab="mesfechado"]');
+        await sleep(80);
+        clickLast(doc, '#mfMesChips .chip');
+        ensureChipActive(doc, '#mfLojaChips .chip', c => c.classList.contains('rede'));
+        await sleep(120);
+        const mes = ($all(doc, '#mfMesChips .chip').find(c => c.classList.contains('active')) || {}).textContent || '';
+        const list = readKpiList(doc, '#mfKpiGrid', '.kpi', '.label', '.value');
+        return { periodo: mes, ...kpis3(list) };
+      },
+      parcial: async (doc) => {
+        clickTab(doc, '[data-tab="parcial"]');
+        await sleep(80);
+        clickLast(doc, '#dpParChips .chip');
+        ensureChipActive(doc, '#dpLojaChips .chip', c => c.classList.contains('rede'));
+        await pickBestOption_Buttons(doc, '#dpCorteChips .chip', '#dpKpiGrid .kpi .value');
+        await sleep(120);
+        const cmp = ($all(doc, '#dpParChips .chip').find(c => c.classList.contains('active')) || {}).textContent || '';
+        const corte = ($all(doc, '#dpCorteChips .chip').find(c => c.classList.contains('active')) || {}).textContent || '';
+        const list = readKpiList(doc, '#dpKpiGrid', '.kpi', '.label', '.value');
+        return { periodo: [cmp, corte].filter(Boolean).join(' · '), ...kpis3(list) };
+      }
+    },
+    'cumbuca': {
+      closed: async (doc) => {
+        clickTab(doc, '[data-tab="dashF"]');
+        await sleep(80);
+        setSelectLastOption(doc, 'F_month');
+        ensureSelectValue(doc, 'F_store', 'REDE');
+        await sleep(150);
+        const period = (doc.getElementById('F_period') || {}).textContent || '';
+        const list = readKpiList(doc, '#F_kpiRow', '.kpi', '.label', '.value');
+        return { periodo: period, ...kpis3(list) };
+      },
+      parcial: async (doc) => {
+        clickTab(doc, '[data-tab="dashP"]');
+        await sleep(80);
+        setSelectLastOption(doc, 'P_month');
+        const pMonthVal = doc.getElementById('P_month').value;
+        ensureSelectValue(doc, 'P_store', 'REDE');
+        await pickBestOption_Select(doc, 'P_window', ['w28', 'w21', 'w14', 'w7'], '#P_kpiRow .kpi .value', { id: 'P_month', value: pMonthVal });
+        await sleep(150);
+        const period = (doc.getElementById('P_period') || {}).textContent || '';
+        const winSel = doc.getElementById('P_window');
+        const winLabel = winSel ? winSel.options[winSel.selectedIndex].textContent : '';
+        const list = readKpiList(doc, '#P_kpiRow', '.kpi', '.label', '.value');
+        return { periodo: [period, winLabel].filter(Boolean).join(' · '), ...kpis3(list) };
+      }
+    },
+    'sunomono': {
+      closed: async (doc) => {
+        clickTab(doc, '[data-tab="dashfechado"]');
+        await sleep(80);
+        clickLast(doc, '#dfMonthSeg button');
+        ensureSelectValue(doc, 'dfStoreSelect', '__REDE__');
+        await sleep(150);
+        const mes = ($all(doc, '#dfMonthSeg button').find(b => b.classList.contains('on')) || {}).textContent || '';
+        const list = readKpiList(doc, '#dfKpiRow', '.kpi', '.lbl', '.val');
+        return { periodo: mes, ...kpis3(list) };
+      },
+      parcial: async (doc) => {
+        clickTab(doc, '[data-tab="dashparcial"]');
+        await sleep(80);
+        clickLast(doc, '#dpMonthSeg button');
+        ensureSelectValue(doc, 'dpStoreSelect', '__REDE__');
+        await pickBestOption_Buttons(doc, '#dpWindowSeg button', '#dpKpiRow .kpi .val');
+        await sleep(150);
+        const mes = ($all(doc, '#dpMonthSeg button').find(b => b.classList.contains('on')) || {}).textContent || '';
+        const win = ($all(doc, '#dpWindowSeg button').find(b => b.classList.contains('on')) || {}).textContent || '';
+        const list = readKpiList(doc, '#dpKpiRow', '.kpi', '.lbl', '.val');
+        return { periodo: [mes, win].filter(Boolean).join(' · '), ...kpis3(list) };
+      }
+    },
+    'tapi': {
+      closed: async (doc) => {
+        clickTab(doc, '[data-tab="dashf"]');
+        await sleep(80);
+        setSelectLastOption(doc, 'dashf-mes');
+        ensureSelectValue(doc, 'dashf-loja', '__rede');
+        await sleep(150);
+        const sel = doc.getElementById('dashf-mes');
+        const mes = sel ? sel.options[sel.selectedIndex].textContent : '';
+        const list = readKpiList(doc, '#dashf-kpis', '.kpi', '.lbl', '.val');
+        return { periodo: mes, ...kpis3(list) };
+      },
+      parcial: async (doc) => {
+        clickTab(doc, '[data-tab="dashp"]');
+        await sleep(80);
+        setSelectLastOption(doc, 'dashp-mes');
+        const targetMes = doc.getElementById('dashp-mes').value;
+        ensureSelectValue(doc, 'dashp-loja', '__rede');
+        // Aqui o próprio dashboard troca o MÊS sozinho quando a janela escolhida não existe pro
+        // mês mais recente (ele prefere manter a janela e voltar pra um mês mais antigo que
+        // tenha aquela janela, em vez de manter o mês e encolher a janela) — o oposto do que
+        // essa visão geral quer mostrar. Por isso aqui a varredura é na ordem inversa dos outros
+        // clientes (mais estreita pra mais larga) e para assim que o mês sair do mais recente.
+        const selJ = doc.getElementById('dashp-janela');
+        const order = ['01-07', '01-14', '01-21', '01-28'];
+        let bestJanela = null;
+        for (const v of order) {
+          if (!Array.from(selJ.options).some(o => o.value === v)) continue;
+          selJ.value = v; fire(selJ, 'change');
+          await sleep(140);
+          if (doc.getElementById('dashp-mes').value !== targetMes) break;
+          bestJanela = v;
+        }
+        if (bestJanela) selJ.value = bestJanela;
+        ensureSelectValue(doc, 'dashp-mes', targetMes);
+        fire(selJ, 'change');
+        await sleep(150);
+        const selMes = doc.getElementById('dashp-mes');
+        const mes = selMes ? selMes.options[selMes.selectedIndex].textContent : '';
+        const janela = selJ ? selJ.options[selJ.selectedIndex].textContent : '';
+        const list = readKpiList(doc, '#dashp-kpis', '.kpi', '.lbl', '.val');
+        return { periodo: [mes, janela].filter(Boolean).join(' · '), ...kpis3(list) };
+      }
+    }
+  };
+  // bar-do-ge e bubbeleh usam exatamente os mesmos seletores de Delli/Spesso (mesmo template-base).
+  BRANDS['bar-do-ge'] = BRANDS['delli'];
+  BRANDS['bubbeleh'] = BRANDS['spesso'];
+
+  // Tapí não tem o indicador "liveStatusPill" (arquitetura própria, sem assets/live-status-ui.js)
+  // — pra esse cliente usamos só um timeout fixo generoso antes de ler, em vez de fazer polling
+  // num elemento que não existe.
+  const NO_LIVE_PILL = new Set(['tapi']);
+
+  async function waitForReady(iframe, slug) {
+    const timeoutMs = 12000, pollMs = 300;
+    const start = Date.now();
+    if (NO_LIVE_PILL.has(slug)) {
+      await sleep(4200);
+      try { return { doc: iframe.contentDocument, status: 'live' }; }
+      catch (e) { return { doc: null, status: 'error' }; }
+    }
+    while (Date.now() - start < timeoutMs) {
+      try {
+        const doc = iframe.contentDocument;
+        if (doc && doc.readyState === 'complete') {
+          const pill = doc.getElementById('liveStatusPill');
+          if (pill) {
+            const t = pill.textContent || '';
+            if (t.indexOf('dados ao vivo') >= 0) return { doc, status: 'live' };
+            if (t.indexOf('snapshot') >= 0) return { doc, status: 'snapshot' };
+          }
+        }
+      } catch (e) { /* ignora e tenta de novo */ }
+      await sleep(pollMs);
+    }
+    try { return { doc: iframe.contentDocument, status: 'timeout' }; }
+    catch (e) { return { doc: null, status: 'error' }; }
+  }
+
+  /* ====================== UI ====================== */
+
+  function initials(name) {
+    return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  }
+  function avatarHTML(client) {
+    if (!client.logo) return `<div class="avatar" style="background:${client.color}">${initials(client.name)}</div>`;
+    return `<div class="avatar has-logo"><img src="../${client.logo}" alt="${client.name}"></div>`;
+  }
+  function tileSkeleton(label) {
+    return `<div class="tile skeleton"><div class="tlbl">${label}</div><div class="tval">…</div></div>`;
+  }
+  function tileHTML(label, value) {
+    return `<div class="tile"><div class="tlbl">${label}</div><div class="tval">${esc(value)}</div></div>`;
+  }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+  function sectionHTML(kind, title) {
+    return `
+      <div class="section-block" data-kind="${kind}">
+        <div class="section-head"><span class="st">${title}</span><span class="sp" data-field="periodo">…</span></div>
+        <div class="tiles">
+          ${tileSkeleton('Pedidos')}
+          ${tileSkeleton('GMV')}
+          ${tileSkeleton('Ticket médio')}
+        </div>
+      </div>`;
+  }
+
+  function cardHTML(client) {
+    return `
+      <div class="brand-card" id="card-${client.slug}" style="--card-color:${client.color}">
+        <div class="top-accent"></div>
+        <div class="brand-head">
+          ${avatarHTML(client)}
+          <div>
+            <div class="brand-name">${esc(client.name)}</div>
+            <div class="brand-status" data-field="status"><span class="sdot"></span>na fila…</div>
+          </div>
+        </div>
+        <div class="sections">
+          ${sectionHTML('closed', 'Mês fechado')}
+          ${sectionHTML('parcial', 'Parcial do mês')}
+        </div>
+      </div>`;
+  }
+
+  function setStatus(card, cls, text) {
+    const el = card.querySelector('[data-field="status"]');
+    el.className = 'brand-status ' + cls;
+    el.innerHTML = `<span class="sdot"></span>${esc(text)}`;
+  }
+  function fillSection(card, kind, data) {
+    const block = card.querySelector(`.section-block[data-kind="${kind}"]`);
+    block.querySelector('[data-field="periodo"]').textContent = data.periodo || '—';
+    const tiles = block.querySelectorAll('.tile');
+    tiles[0].outerHTML = tileHTML('Pedidos', data.pedidos);
+    tiles[1].outerHTML = tileHTML('GMV', data.gmv);
+    tiles[2].outerHTML = tileHTML('Ticket médio', data.tm);
+  }
+  function fillSectionError(card, kind) {
+    const block = card.querySelector(`.section-block[data-kind="${kind}"]`);
+    block.querySelector('.tiles').outerHTML = `<div class="error-note">⚠️ Não foi possível carregar este recorte agora.</div>`;
+  }
+
+  const grid = document.getElementById('brandGrid');
+  const progressText = document.getElementById('progressText');
+  const progressBar = document.getElementById('progressBar');
+  const refreshBtn = document.getElementById('refreshAllBtn');
+
+  function renderCards() {
+    grid.innerHTML = PORTAL_CLIENTS.map(cardHTML).join('');
+  }
+
+  async function loadBrand(client, index, total) {
+    const card = document.getElementById(`card-${client.slug}`);
+    setStatus(card, '', 'carregando…');
+    progressText.textContent = `carregando ${index + 1} / ${total} — ${client.name}`;
+    progressBar.style.width = Math.round((index / total) * 100) + '%';
+
+    const iframe = document.getElementById('loaderFrame');
+    const config = BRANDS[client.slug];
+    if (!config) {
+      setStatus(card, 'err', 'sem configuração de leitura ainda');
+      fillSectionError(card, 'closed');
+      fillSectionError(card, 'parcial');
+      return;
+    }
+
+    try {
+      portalSetSession(client.slug);
+      await new Promise((resolve) => {
+        iframe.onload = resolve;
+        iframe.src = '../' + client.file;
+      });
+    } catch (e) {
+      setStatus(card, 'err', 'falha ao abrir o dashboard');
+      fillSectionError(card, 'closed');
+      fillSectionError(card, 'parcial');
+      return;
+    }
+
+    const { doc, status } = await waitForReady(iframe, client.slug);
+    if (!doc) {
+      setStatus(card, 'err', 'não respondeu a tempo');
+      fillSectionError(card, 'closed');
+      fillSectionError(card, 'parcial');
+      return;
+    }
+
+    try {
+      const closed = await config.closed(doc);
+      fillSection(card, 'closed', closed);
+    } catch (e) {
+      fillSectionError(card, 'closed');
+    }
+    try {
+      const parcial = await config.parcial(doc);
+      fillSection(card, 'parcial', parcial);
+    } catch (e) {
+      fillSectionError(card, 'parcial');
+    }
+
+    if (status === 'live') setStatus(card, 'ok', 'dados ao vivo');
+    else if (status === 'snapshot') setStatus(card, 'snap', 'snapshot (planilha indisponível no momento)');
+    else setStatus(card, 'snap', 'carregado (sem confirmação de status)');
+
+    // Limpa o iframe antes de seguir pra próxima marca — evita acumular conexões/memória.
+    try { iframe.src = 'about:blank'; } catch (e) {}
+  }
+
+  let running = false;
+  async function runAll() {
+    if (running) return;
+    running = true;
+    refreshBtn.disabled = true;
+    renderCards();
+    const list = PORTAL_CLIENTS;
+    for (let i = 0; i < list.length; i++) {
+      await loadBrand(list[i], i, list.length);
+    }
+    progressText.textContent = `${list.length} / ${list.length} marcas carregadas`;
+    progressBar.style.width = '100%';
+    refreshBtn.disabled = false;
+    running = false;
+  }
+
+  refreshBtn.addEventListener('click', runAll);
+  runAll();
+}
+</script>
+</body>
+</html>

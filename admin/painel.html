@@ -59,9 +59,7 @@
   .hero-icon{
     width:58px; height:58px; margin:0 auto 20px; border-radius:17px;
     overflow:hidden;
-    box-shadow:
-      inset 0 1px 0 rgba(255,255,255,.25),
-      0 14px 28px -6px rgba(37,71,255,.4);
+    box-shadow:0 8px 16px rgba(16,38,73,.22);
   }
   .hero-icon img{ width:100%; height:100%; object-fit:cover; display:block; }
   .hero-title-row{ display:flex; flex-direction:column; align-items:center; gap:10px; margin:0 0 10px; }
@@ -74,6 +72,13 @@
   .hero-tag .dot{ width:6px; height:6px; border-radius:50%; background:#1E7A46; display:inline-block; }
   header.hero p{ margin:0 0 16px; color:var(--ink-soft); font-size:15.5px; font-weight:500; }
   .hero-rule{ width:52px; height:4px; border-radius:99px; background:linear-gradient(90deg, var(--accent), #ff8a5b); margin:0 auto; }
+  .overview-link{
+    display:inline-flex; align-items:center; gap:6px; margin-top:22px;
+    font-size:13.5px; font-weight:800; color:#fff; background:#12172a;
+    padding:11px 22px; border-radius:999px; text-decoration:none;
+    box-shadow:0 10px 20px rgba(16,38,73,.18); transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .overview-link:hover{ transform:translateY(-1px); box-shadow:0 14px 26px rgba(16,38,73,.24); }
 
   .grid{
     display:flex; flex-wrap:wrap; justify-content:center; gap:24px;
@@ -114,7 +119,7 @@
   }
   .client-card:hover .cta{ background:var(--card-color, var(--accent)); color:#fff; }
 
-  footer.foot{ text-align:center; font-size:12px; color:#a3adbb; padding:24px; position:relative; z-index:1; }
+  footer.foot{ text-align:center; font-size:12px; color:var(--ink-soft); padding:24px; position:relative; z-index:1; }
 
   @media (max-width:860px){
     .client-card{ flex-basis: calc((100% - 24px) / 2); }
@@ -147,6 +152,7 @@
     </div>
     <p>Acesso direto a todos os dashboards ativos</p>
     <div class="hero-rule"></div>
+    <a class="overview-link" href="visao-geral.html">📊 Visão geral de todas as marcas →</a>
   </header>
 
   <div class="grid" id="clientGrid"></div>
