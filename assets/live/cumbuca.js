@@ -60,11 +60,15 @@
     return hasPct ? n : n * 100;
   }
 
-  // Nomes de métrica deste dashboard — DIFERENTE do Delli/Garami/Manekineko (sem ROI/CPO/ADS/
-  // Subsídio iFood aqui; em troca tem a segmentação de clientes retornantes/recorrentes/únicos
-  // que o resto do portal não tem).
+  // Nomes de métrica deste dashboard — tem a segmentação de clientes retornantes/recorrentes/
+  // únicos que o resto do portal não tem, e (desde 07/12/2026) discrimina o investimento nos
+  // mesmos componentes da planilha (Hits/R$12/CI/Outras promo, Taxa grátis, ADS, Total, ROI,
+  // CPO, Subsídio iFood, Avaliação média), em vez de só "Invest. Loja" agregado.
   function metricKeyFor(name) {
-    const n = (name || '').trim().toUpperCase();
+    // Algumas células da planilha quebram o rótulo em duas linhas (ex.: "Subsídio \niFood",
+    // "Total Invest. (Loja + \nADS)") — normaliza qualquer run de espaço/quebra de linha pra um
+    // espaço só antes de casar, senão os regexes com espaço literal (ex. "SUBSIDIO IFOOD") falham.
+    const n = (name || '').replace(/\s+/g, ' ').trim().toUpperCase().replace(/^[·•]\s*/, '');
     if (/^PEDIDOS/.test(n)) return 'vendas';
     if (/^GMV/.test(n)) return 'gmv';
     if (/^TICKET M/.test(n)) return 'tm';
@@ -76,10 +80,22 @@
     if (/^% RETORNANTES/.test(n)) return 'pctRetornantes';
     if (/^VISITAS/.test(n)) return 'visitas';
     if (/^CONVERS/.test(n)) return 'conversao';
+    if (/^INVEST\.?\s*HITS/.test(n)) return 'investHits';
+    if (/^INVEST\.?\s*R\$?\s*12/.test(n)) return 'investR12';
+    if (/^INVEST\.?\s*CI/.test(n)) return 'investCI';
+    if (/^OUTRAS PROMO/.test(n)) return 'investOutras';
     if (/^INVEST\. LOJA/.test(n)) return 'investLoja';
+    if (/^TAXA GR[AÁ]TIS/.test(n)) return 'taxaGratis';
+    if (/^ADS$/.test(n)) return 'ads';
+    if (/^TOTAL INVEST/.test(n)) return 'totalInvest';
+    if (/^%\s*INVEST\.?\/GMV/.test(n)) return 'pctInvestGmv';
+    if (/^SUBS[IÍ]DIO IFOOD/.test(n)) return 'subsidioIfood';
+    if (/^ROI/.test(n)) return 'roi';
+    if (/^CPO/.test(n)) return 'cpo';
+    if (/^AVALIA[CÇ][AÃ]O M[EÉ]DIA/.test(n)) return 'avaliacaoMedia';
     return null;
   }
-  const PERCENT_KEYS = new Set(['conversao', 'pctRetornantes']);
+  const PERCENT_KEYS = new Set(['conversao', 'pctRetornantes', 'pctInvestGmv']);
 
   function parseBlockLabel(cell) {
     const s = (cell || '').trim();
@@ -95,12 +111,12 @@
   const WINDOW_TO_PERIOD = { w7: '7d', w14: '14d', w21: '21d', w28: '28d' };
 
   // Lê uma aba de loja inteira (blocos "── 01-07 ──"/.../"── Mês Fechado ──" empilhados) ->
-  // { '7d':{mes:flat}, '14d':{...}, '21d':{...}, '28d':{...}, closed:{mes:flat} }. Ignora as
-  // linhas indentadas de sub-detalhe do investimento ("  · Invest. Hits" etc.) — elas não têm
-  // dado próprio no KPI, só compõem "Invest. Loja (total)". Também descarta qualquer coluna de
-  // mês marcada "(parcial)" no cabeçalho (nenhuma encontrada nesta planilha hoje, mas é a mesma
-  // proteção adotada depois do caso do Garami/Ipoke em 30/11/2026, onde uma planilha irmã tratou
-  // uma coluna parcial como se fosse "Mês Fechado" e distorceu os números).
+  // { '7d':{mes:flat}, '14d':{...}, '21d':{...}, '28d':{...}, closed:{mes:flat} }. As linhas
+  // indentadas de sub-detalhe do investimento ("  · Invest. Hits" etc.) são lidas normalmente —
+  // metricKeyFor já tira o "·"/"•" do início antes de casar o nome. Também descarta qualquer
+  // coluna de mês marcada "(parcial)" no cabeçalho (nenhuma encontrada nesta planilha hoje, mas é
+  // a mesma proteção adotada depois do caso do Garami/Ipoke em 30/11/2026, onde uma planilha irmã
+  // tratou uma coluna parcial como se fosse "Mês Fechado" e distorceu os números).
   function parseUnitTab(rows) {
     const out = { '7d': {}, '14d': {}, '21d': {}, '28d': {}, closed: {} };
     let blockType = null, cols = null, seenInBlock = null;
@@ -122,7 +138,7 @@
       }
       if (!blockType || !cols || !cols.length) continue;
       const metricName = row[0];
-      if (!metricName || /^\s*[·•]/.test(metricName)) continue;
+      if (!metricName) continue;
       const key = metricKeyFor(metricName);
       if (!key) continue;
       if (seenInBlock.has(key)) continue;
@@ -178,7 +194,19 @@
       { id: 'conversao', label: 'Conversão', fmt: 'pct' },
       { id: 'pctRetornantes', label: '% Retornantes', fmt: 'pct' },
       { id: 'frequencia', label: 'Frequência', fmt: 'dec' },
-      { id: 'investLoja', label: 'Invest. Loja', fmt: 'money' }
+      { id: 'investLoja', label: 'Invest. Loja (total)', fmt: 'money' },
+      { id: 'investHits', label: '· Invest. Hits', fmt: 'money' },
+      { id: 'investR12', label: '· Invest. R$12 (novos)', fmt: 'money' },
+      { id: 'investCI', label: '· Invest. CI', fmt: 'money' },
+      { id: 'investOutras', label: '· Outras Promoções', fmt: 'money' },
+      { id: 'taxaGratis', label: 'Taxa Grátis (loja)', fmt: 'money' },
+      { id: 'ads', label: 'ADS', fmt: 'money' },
+      { id: 'totalInvest', label: 'Investimento Total (Loja + ADS)', fmt: 'money' },
+      { id: 'pctInvestGmv', label: '% Invest./GMV', fmt: 'pct' },
+      { id: 'subsidioIfood', label: 'Subsídio iFood', fmt: 'money' },
+      { id: 'roi', label: 'ROI (GMV/Total Invest. − 1)', fmt: 'dec' },
+      { id: 'cpo', label: 'CPO (Total Invest./Pedidos)', fmt: 'money' },
+      { id: 'avaliacaoMedia', label: 'Avaliação Média', fmt: 'dec' }
     ];
 
     return { DATA: DATA, STORES: STORES, METRICS: METRICS };

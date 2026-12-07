@@ -371,13 +371,21 @@ function networkRollup(rows){
   const sum = k => rows.reduce((a,r)=>a+(r[k]||0),0);
   const vendas = sum('vendas'), gmv = sum('gmv'), novos = sum('novos'), visitas = sum('visitas'),
         unicos = sum('unicos'), retornantesUnicos = sum('retornantesUnicos'), recorrentesPedidos = sum('recorrentesPedidos'),
-        investLoja = sum('investLoja');
+        investLoja = sum('investLoja'), investHits = sum('investHits'), investR12 = sum('investR12'),
+        investCI = sum('investCI'), investOutras = sum('investOutras'), taxaGratis = sum('taxaGratis'),
+        ads = sum('ads'), totalInvest = sum('totalInvest'), subsidioIfood = sum('subsidioIfood');
+  const avals = rows.map(r=>r.avaliacaoMedia).filter(v=>v!=null && isFinite(v));
   return {
-    vendas, gmv, novos, visitas, unicos, retornantesUnicos, recorrentesPedidos, investLoja,
+    vendas, gmv, novos, visitas, unicos, retornantesUnicos, recorrentesPedidos,
+    investLoja, investHits, investR12, investCI, investOutras, taxaGratis, ads, totalInvest, subsidioIfood,
     tm: vendas? gmv/vendas : 0,
     conversao: visitas? (vendas/visitas*100) : 0,
     pctRetornantes: unicos? (retornantesUnicos/unicos*100) : 0,
-    frequencia: unicos? (vendas/unicos) : 0
+    frequencia: unicos? (vendas/unicos) : 0,
+    pctInvestGmv: gmv? (totalInvest/gmv*100) : 0,
+    roi: totalInvest? (gmv/totalInvest - 1) : 0,
+    cpo: vendas? (totalInvest/vendas) : 0,
+    avaliacaoMedia: avals.length ? (avals.reduce((a,b)=>a+b,0)/avals.length) : null
   };
 }
 const REGION_FILTERS = {
