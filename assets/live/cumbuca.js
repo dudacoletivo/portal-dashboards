@@ -171,10 +171,33 @@
     }
   }
 
+  // A planilha nunca soma Taxa Grátis em "Total Invest." (ver nota 4 da aba), mas o cliente pediu
+  // (07/12/2026) pra contar a Taxa Grátis como investimento só na Cumbuca Saudável — na Brasileira
+  // (e na Wraps) ela continua de fora do total, como a planilha já faz. Recalcula aqui totalInvest
+  // e as razões que dependem dele (% Invest./GMV, ROI, CPO), já que não dá pra só somar um valor a
+  // mais no que a planilha mandou pronto.
+  function applyTaxaGratisInvest(unitData, brand) {
+    const countsTaxaGratis = brand === 'Cumbuca Saudável';
+    Object.keys(unitData).forEach(function (period) {
+      Object.keys(unitData[period]).forEach(function (month) {
+        const obj = unitData[period][month];
+        if (obj.investLoja == null && obj.ads == null) return;
+        const total = (obj.investLoja || 0) + (obj.ads || 0) + (countsTaxaGratis ? (obj.taxaGratis || 0) : 0);
+        obj.totalInvest = total;
+        obj.pctInvestGmv = obj.gmv ? (total / obj.gmv * 100) : null;
+        obj.roi = total ? (obj.gmv / total - 1) : null;
+        obj.cpo = obj.vendas ? (total / obj.vendas) : null;
+      });
+    });
+  }
+
   async function loadLive() {
     const unitRows = await Promise.all(UNITS.map(function (u) { return fetchCsvRowsExport(SHEET_ID, u.gid); }));
     const DATA = {};
-    UNITS.forEach(function (u, i) { DATA[u.id] = parseUnitTab(unitRows[i]); });
+    UNITS.forEach(function (u, i) {
+      DATA[u.id] = parseUnitTab(unitRows[i]);
+      applyTaxaGratisInvest(DATA[u.id], u.brand);
+    });
     if (!Object.keys(DATA).some(function (id) { return Object.keys(DATA[id].closed).length; })) {
       throw new Error('Nenhuma unidade com mês fechado encontrado nas 6 abas');
     }
@@ -208,7 +231,7 @@
       { id: 'investOutras', label: 'Outras Promoções', fmt: 'money' },
       { id: 'taxaGratis', label: 'Taxa Grátis (loja)', fmt: 'money' },
       { id: 'ads', label: 'ADS', fmt: 'money' },
-      { id: 'totalInvest', label: 'Investimento Total (Loja + ADS)', fmt: 'money' },
+      { id: 'totalInvest', label: 'Investimento Total', fmt: 'money' },
       { id: 'pctInvestGmv', label: '% Invest./GMV', fmt: 'pct' },
       { id: 'subsidioIfood', label: 'Subsídio iFood', fmt: 'money' },
       { id: 'roi', label: 'ROI (GMV/Total Invest. − 1)', fmt: 'dec' },

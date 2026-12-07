@@ -311,7 +311,7 @@ no navegador (Safari/Chrome).</div></noscript>
   <section class="panel" id="panel-invest">
     <div class="card">
       <h2>Investimento</h2>
-      <p class="sub">Discriminação do investimento do mês fechado, para a loja ou o corte da rede selecionado nos filtros.</p>
+      <p class="sub">Discriminação do investimento do mês fechado, para a loja ou o corte da rede selecionado nos filtros. Investimento Total = Invest. Loja + ADS, e também + Taxa Grátis na Cumbuca Saudável (na Brasileira e na Wraps, a Taxa Grátis não entra no total).</p>
       <div class="filterbar">
         <div class="filtergroup">
           <label class="title">Loja</label>
@@ -338,7 +338,7 @@ no navegador (Safari/Chrome).</div></noscript>
         </div>
         <div>
           <h2>Investimento Total por loja</h2>
-          <p class="sub" id="invest-bar-sub">Investimento Total (Loja + ADS) do mês selecionado, por loja.</p>
+          <p class="sub" id="invest-bar-sub">Investimento Total do mês selecionado, por loja.</p>
           <div class="chartbox" id="invest-bar"></div>
         </div>
       </div>
@@ -367,7 +367,7 @@ const INVEST_METRICS = RAW.INVEST_METRICS || [
   { id: 'investOutras', label: 'Outras Promoções', fmt: 'money' },
   { id: 'taxaGratis', label: 'Taxa Grátis (loja)', fmt: 'money' },
   { id: 'ads', label: 'ADS', fmt: 'money' },
-  { id: 'totalInvest', label: 'Investimento Total (Loja + ADS)', fmt: 'money' },
+  { id: 'totalInvest', label: 'Investimento Total', fmt: 'money' },
   { id: 'pctInvestGmv', label: '% Invest./GMV', fmt: 'pct' },
   { id: 'subsidioIfood', label: 'Subsídio iFood', fmt: 'money' },
   { id: 'roi', label: 'ROI (GMV/Total Invest. − 1)', fmt: 'dec' },
@@ -794,7 +794,7 @@ function renderInvest(){
     fmtKind: 'money'
   });
 
-  document.getElementById('invest-bar-sub').textContent = `Investimento Total (Loja + ADS) em ${monthLabel}, por loja.`;
+  document.getElementById('invest-bar-sub').textContent = `Investimento Total em ${monthLabel}, por loja.`;
   const barValues = STORES.map(s => (DATA[s.id].closed[investMonth]||{}).totalInvest || 0);
   svgBarChart(document.getElementById('invest-bar'), {
     labels: BAR_LABELS, values: barValues, colors: BAR_COLORS, fmtKind: 'money'
