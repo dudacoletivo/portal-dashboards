@@ -156,25 +156,28 @@ no navegador (Safari/Chrome).</div></noscript>
         <p>iFood — Cumbuca Saudável, Cumbuca Brasileira &amp; Wraps Cumbuca</p>
       </div>
     </div>
-    <div class="header-meta">
-      <select id="storeSelect"></select>
-    </div>
+    <div class="header-meta"></div>
   </header>
 
   <nav class="tabs">
     <button class="tab-btn active" data-tab="fechado">Mês Fechado</button>
     <button class="tab-btn" data-tab="parcial">Parcial</button>
+    <button class="tab-btn" data-tab="anoano">Ano x Ano</button>
   </nav>
 
   <!-- MÊS FECHADO -->
   <section class="panel active" id="panel-fechado">
     <div class="card">
       <h2>Mês Fechado</h2>
-      <p class="sub">Resultado consolidado do mês, para a loja ou o corte da rede selecionado no topo.</p>
+      <p class="sub">Resultado consolidado do mês, para a loja ou o corte da rede selecionado nos filtros.</p>
       <div class="filterbar">
         <div class="filtergroup">
+          <label class="title">Loja</label>
+          <select class="storeSelect" id="storeSelectFechado"></select>
+        </div>
+        <div class="filtergroup">
           <label class="title">Mês</label>
-          <div class="seg" id="fechado-month-seg"></div>
+          <select id="fechado-month-select"></select>
         </div>
       </div>
       <div class="kpirow" id="fechado-kpis"></div>
@@ -193,11 +196,6 @@ no navegador (Safari/Chrome).</div></noscript>
         </div>
       </div>
     </div>
-    <div class="card">
-      <h2>Comparativo Ano x Ano</h2>
-      <p class="sub" id="anoano-sub"></p>
-      <div class="table-scroll"><table id="anoano-table"></table></div>
-    </div>
   </section>
 
   <!-- PARCIAL -->
@@ -207,8 +205,12 @@ no navegador (Safari/Chrome).</div></noscript>
       <p class="sub">Acompanhamento do mês em andamento por corte de dias.</p>
       <div class="filterbar">
         <div class="filtergroup">
+          <label class="title">Loja</label>
+          <select class="storeSelect" id="storeSelectParcial"></select>
+        </div>
+        <div class="filtergroup">
           <label class="title">Mês</label>
-          <div class="seg" id="parcial-month-seg"></div>
+          <select id="parcial-month-select"></select>
         </div>
         <div class="filtergroup">
           <label class="title">Corte</label>
@@ -238,6 +240,26 @@ no navegador (Safari/Chrome).</div></noscript>
     </div>
   </section>
 
+  <!-- ANO X ANO -->
+  <section class="panel" id="panel-anoano">
+    <div class="card">
+      <h2>Comparativo Ano x Ano</h2>
+      <p class="sub">Mesmo mês, loja (ou corte da rede) em anos diferentes — aparece conforme a planilha for acumulando mais de um ano de histórico.</p>
+      <div class="filterbar">
+        <div class="filtergroup">
+          <label class="title">Loja</label>
+          <select class="storeSelect" id="storeSelectAnoAno"></select>
+        </div>
+        <div class="filtergroup">
+          <label class="title">Mês</label>
+          <select id="anoano-month-select"></select>
+        </div>
+      </div>
+      <p class="sub" id="anoano-sub"></p>
+      <div class="table-scroll"><table id="anoano-table"></table></div>
+    </div>
+  </section>
+
   <footer class="foot">Dados sincronizados da planilha "Cumbuca — Performance iFood Nov25-Nov26".</footer>
 </div>
 
@@ -251,6 +273,8 @@ function initDashboard(){
 const RAW = window.__LIVE_RAW || window.__CUMBUCA_SNAPSHOT__;
 const DATA = RAW.DATA, STORES = RAW.STORES, METRICS = RAW.METRICS;
 const NETWORK_ID = 'rede-toda';
+const TIJUCA_ID = 'tijuca-regiao';
+const ZONASUL_ID = 'zonasul-regiao';
 const MONTH_ORDER = {novembro25:0,dezembro25:1,janeiro:2,fevereiro:3,marco:4,abril:5,maio:6,junho:7,julho:8,agosto:9,setembro:10,outubro:11,novembro:12};
 const MONTH_LABEL = {novembro25:'Nov/25',dezembro25:'Dez/25',janeiro:'Janeiro',fevereiro:'Fevereiro',marco:'Março',abril:'Abril',maio:'Maio',junho:'Junho',julho:'Julho',agosto:'Agosto',setembro:'Setembro',outubro:'Outubro',novembro:'Novembro'};
 const ALL_PARTIAL_PERIODS = ['7d','14d','21d'];
@@ -290,7 +314,9 @@ function deltaBits(d){
   return {cls, arrow};
 }
 
-function storesWithData(period, month){ return STORES.filter(s => DATA[s.id][period] && DATA[s.id][period][month]); }
+function storesWithData(period, month, filterFn){
+  return STORES.filter(s => (!filterFn || filterFn(s)) && DATA[s.id][period] && DATA[s.id][period][month]);
+}
 function networkRollup(rows){
   const sum = k => rows.reduce((a,r)=>a+(r[k]||0),0);
   const vendas = sum('vendas'), gmv = sum('gmv'), novos = sum('novos'), visitas = sum('visitas'),
@@ -304,9 +330,13 @@ function networkRollup(rows){
     frequencia: unicos? (vendas/unicos) : 0
   };
 }
+const REGION_FILTERS = {
+  [TIJUCA_ID]: s => s.unit === 'Tijuca',
+  [ZONASUL_ID]: s => s.unit === 'Zona Sul'
+};
 function getScopeData(storeId, period, month){
-  if(storeId===NETWORK_ID){
-    const rows = storesWithData(period, month);
+  if(storeId===NETWORK_ID || REGION_FILTERS[storeId]){
+    const rows = storesWithData(period, month, REGION_FILTERS[storeId]);
     return rows.length ? networkRollup(rows.map(s=>DATA[s.id][period][month])) : null;
   }
   return (DATA[storeId][period] && DATA[storeId][period][month]) || null;
@@ -330,14 +360,29 @@ function buildStoreSelect(sel){
   const optNet = document.createElement('option');
   optNet.value = NETWORK_ID; optNet.textContent = '🌐 Rede Toda (todas as lojas)';
   sel.appendChild(optNet);
-  STORES.forEach(s=>{
-    const o = document.createElement('option');
-    o.value = s.id; o.textContent = s.brand + ' · ' + s.unit;
-    sel.appendChild(o);
+  const optTijuca = document.createElement('option');
+  optTijuca.value = TIJUCA_ID; optTijuca.textContent = '📍 Tijuca (todas as marcas)';
+  sel.appendChild(optTijuca);
+  const optZonaSul = document.createElement('option');
+  optZonaSul.value = ZONASUL_ID; optZonaSul.textContent = '📍 Zona Sul (todas as marcas)';
+  sel.appendChild(optZonaSul);
+  const byBrand = {};
+  STORES.forEach(s=>{ (byBrand[s.brand] = byBrand[s.brand] || []).push(s); });
+  Object.keys(byBrand).forEach(brand=>{
+    const grp = document.createElement('optgroup');
+    grp.label = brand;
+    byBrand[brand].forEach(s=>{
+      const o = document.createElement('option');
+      o.value = s.id; o.textContent = s.unit;
+      grp.appendChild(o);
+    });
+    sel.appendChild(grp);
   });
 }
 function scopeLabel(storeId){
   if(storeId===NETWORK_ID) return 'Rede Toda';
+  if(storeId===TIJUCA_ID) return 'Tijuca (todas as marcas)';
+  if(storeId===ZONASUL_ID) return 'Zona Sul (todas as marcas)';
   const s = storeInfo(storeId); return s ? (s.brand+' · '+s.unit) : storeId;
 }
 
@@ -418,17 +463,16 @@ const BAR_COLORS = STORES.map(s => s.color);
 
 /* ================= MÊS FECHADO ================= */
 let fechadoMonth = MONTHS[MONTHS.length-1];
-document.getElementById('fechado-month-seg').innerHTML = MONTHS.map(m=>
-  `<button data-m="${m}" class="${m===fechadoMonth?'on':''}">${MONTH_LABEL[m]||m}</button>`
+const fechadoMonthSel = document.getElementById('fechado-month-select');
+fechadoMonthSel.innerHTML = MONTHS.map(m=>
+  `<option value="${m}" ${m===fechadoMonth?'selected':''}>${MONTH_LABEL[m]||m}</option>`
 ).join('');
-document.getElementById('fechado-month-seg').addEventListener('click', e=>{
-  const b = e.target.closest('button'); if(!b) return;
-  fechadoMonth = b.dataset.m; renderFechado();
+fechadoMonthSel.addEventListener('change', ()=>{
+  fechadoMonth = fechadoMonthSel.value; renderFechado();
 });
 
 function renderFechado(){
-  document.querySelectorAll('#fechado-month-seg button').forEach(b=>b.classList.toggle('on', b.dataset.m===fechadoMonth));
-  const storeId = currentStore();
+  const storeId = readStoreSelect('storeSelectFechado');
   const idx = MONTHS.indexOf(fechadoMonth);
   const prevMonth = idx>0 ? MONTHS[idx-1] : null;
   const cur = getScopeData(storeId, 'closed', fechadoMonth) || {};
@@ -450,16 +494,23 @@ function renderFechado(){
   svgBarChart(document.getElementById('fechado-bar'), {
     labels: BAR_LABELS, values: barValues, colors: BAR_COLORS, fmtKind: 'money'
   });
-
-  renderAnoAno(storeId);
 }
 
-/* ---------------- Comparativo Ano x Ano ---------------- */
+/* ---------------- Comparativo Ano x Ano (aba própria) ---------------- */
 // A planilha cobre Nov/2025 -> Nov/2026, então só o mês de novembro tem par de mesmo mês em anos
 // diferentes hoje (novembro25 x novembro). Isso é descoberto dinamicamente comparando a chave do
 // mês selecionado com/sem o sufixo "25" — conforme a planilha for ganhando mais meses ao longo de
 // 2027, outros pares vão aparecer sozinhos aqui, sem precisar mexer no código.
-function renderAnoAno(storeId){
+let anoanoMonth = MONTHS[MONTHS.length-1];
+const anoanoMonthSel = document.getElementById('anoano-month-select');
+anoanoMonthSel.innerHTML = MONTHS.map(m=>
+  `<option value="${m}" ${m===anoanoMonth?'selected':''}>${MONTH_LABEL[m]||m}</option>`
+).join('');
+anoanoMonthSel.addEventListener('change', ()=>{ anoanoMonth = anoanoMonthSel.value; renderAnoAno(); });
+
+function renderAnoAno(){
+  const storeId = readStoreSelect('storeSelectAnoAno');
+  const fechadoMonth = anoanoMonth;
   const base = /25$/.test(fechadoMonth) ? fechadoMonth.slice(0,-2) : fechadoMonth;
   const keyOld = base + '25';
   const keyNew = base;
@@ -490,22 +541,20 @@ function renderAnoAno(storeId){
 /* ================= PARCIAL ================= */
 let parcialMonth = PARTIAL_MONTHS[PARTIAL_MONTHS.length-1];
 let parcialPeriod = '7d';
-document.getElementById('parcial-month-seg').innerHTML = PARTIAL_MONTHS.map(m=>
-  `<button data-m="${m}" class="${m===parcialMonth?'on':''}">${MONTH_LABEL[m]||m}</button>`
+const parcialMonthSel = document.getElementById('parcial-month-select');
+parcialMonthSel.innerHTML = PARTIAL_MONTHS.map(m=>
+  `<option value="${m}" ${m===parcialMonth?'selected':''}>${MONTH_LABEL[m]||m}</option>`
 ).join('');
 document.getElementById('parcial-period-seg').innerHTML = ALL_PARTIAL_PERIODS.map((p,i)=>
   `<button data-p="${p}" class="${p===parcialPeriod?'on':''}">Dias 01–${String(parseInt(p,10)).padStart(2,'0')}</button>`
 ).join('');
-document.getElementById('parcial-month-seg').addEventListener('click', e=>{
-  const b=e.target.closest('button'); if(!b) return; parcialMonth=b.dataset.m; renderParcial();
-});
+parcialMonthSel.addEventListener('change', ()=>{ parcialMonth=parcialMonthSel.value; renderParcial(); });
 document.getElementById('parcial-period-seg').addEventListener('click', e=>{
   const b=e.target.closest('button'); if(!b) return; parcialPeriod=b.dataset.p; renderParcial();
 });
 function renderParcial(){
-  document.querySelectorAll('#parcial-month-seg button').forEach(b=>b.classList.toggle('on', b.dataset.m===parcialMonth));
   document.querySelectorAll('#parcial-period-seg button').forEach(b=>b.classList.toggle('on', b.dataset.p===parcialPeriod));
-  const storeId = currentStore();
+  const storeId = readStoreSelect('storeSelectParcial');
   const idx = PARTIAL_MONTHS.indexOf(parcialMonth);
   const prevMonth = idx>0 ? PARTIAL_MONTHS[idx-1] : null;
   const cur = getScopeData(storeId, parcialPeriod, parcialMonth) || {};
@@ -554,11 +603,17 @@ function renderParcial(){
   }
 }
 
-/* ---------------- store select + tabs wiring ---------------- */
-const storeSelectEl = document.getElementById('storeSelect');
-buildStoreSelect(storeSelectEl);
-function currentStore(){ return storeSelectEl.value || NETWORK_ID; }
-storeSelectEl.addEventListener('change', renderAll);
+/* ---------------- store selects (um por aba, sincronizados) + tabs wiring ---------------- */
+const STORE_SELECT_IDS = ['storeSelectFechado','storeSelectParcial','storeSelectAnoAno'];
+const storeSelectEls = STORE_SELECT_IDS.map(id=>document.getElementById(id));
+storeSelectEls.forEach(buildStoreSelect);
+function readStoreSelect(id){ const el = document.getElementById(id); return (el && el.value) || NETWORK_ID; }
+storeSelectEls.forEach(el=>{
+  el.addEventListener('change', ()=>{
+    storeSelectEls.forEach(other=>{ if(other!==el) other.value = el.value; });
+    renderAll();
+  });
+});
 
 document.querySelectorAll('.tab-btn').forEach(btn=>{
   btn.addEventListener('click', ()=>{
@@ -572,6 +627,7 @@ document.querySelectorAll('.tab-btn').forEach(btn=>{
 function renderAll(){
   try { renderFechado(); } catch(e){ console.error('renderFechado falhou:', e); }
   try { renderParcial(); } catch(e){ console.error('renderParcial falhou:', e); }
+  try { renderAnoAno(); } catch(e){ console.error('renderAnoAno falhou:', e); }
 }
 renderAll();
 
