@@ -170,6 +170,7 @@ no navegador (Safari/Chrome).</div></noscript>
     <button class="tab-btn active" data-tab="fechado">Mês Fechado</button>
     <button class="tab-btn" data-tab="parcial">Parcial</button>
     <button class="tab-btn" data-tab="anoano">Ano x Ano</button>
+    <button class="tab-btn" data-tab="invest">Investimento</button>
   </nav>
 
   <!-- MÊS FECHADO -->
@@ -306,6 +307,44 @@ no navegador (Safari/Chrome).</div></noscript>
     </div>
   </section>
 
+  <!-- INVESTIMENTO -->
+  <section class="panel" id="panel-invest">
+    <div class="card">
+      <h2>Investimento</h2>
+      <p class="sub">Discriminação do investimento do mês fechado, para a loja ou o corte da rede selecionado nos filtros.</p>
+      <div class="filterbar">
+        <div class="filtergroup">
+          <label class="title">Loja</label>
+          <select class="storeSelect" id="storeSelectInvest"></select>
+        </div>
+        <div class="filtergroup">
+          <label class="title">Mês</label>
+          <select id="invest-month-select"></select>
+        </div>
+      </div>
+      <div class="kpirow" id="invest-kpis"></div>
+    </div>
+    <div class="card">
+      <h2>Leitura automática</h2>
+      <p class="sub">Destaques sobre o investimento do mês selecionado.</p>
+      <div class="insights" id="invest-insights"></div>
+    </div>
+    <div class="card">
+      <div class="grid2">
+        <div>
+          <h2>Composição do investimento</h2>
+          <p class="sub" id="invest-composicao-sub">Hits, R$12, CI, Outras promoções, Taxa grátis e ADS no mês selecionado.</p>
+          <div class="chartbox" id="invest-composicao"></div>
+        </div>
+        <div>
+          <h2>Investimento Total por loja</h2>
+          <p class="sub" id="invest-bar-sub">Investimento Total (Loja + ADS) do mês selecionado, por loja.</p>
+          <div class="chartbox" id="invest-bar"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <footer class="foot">Dados sincronizados da planilha "Cumbuca — Performance iFood Nov25-Nov26".</footer>
 </div>
 
@@ -318,6 +357,24 @@ window.__CUMBUCA_SNAPSHOT__ ={"DATA":{"saudavel-tijuca":{"7d":{"novembro25":{"ve
 function initDashboard(){
 const RAW = window.__LIVE_RAW || window.__CUMBUCA_SNAPSHOT__;
 const DATA = RAW.DATA, STORES = RAW.STORES, METRICS = RAW.METRICS;
+// Discriminação do investimento (aba "Investimento") — vem do RAW quando os dados são buscados ao
+// vivo; no snapshot embutido (sem conexão) cai nesse fallback com os mesmos ids/labels/fmt.
+const INVEST_METRICS = RAW.INVEST_METRICS || [
+  { id: 'investLoja', label: 'Invest. Loja (total)', fmt: 'money' },
+  { id: 'investHits', label: 'Invest. Hits', fmt: 'money' },
+  { id: 'investR12', label: 'Invest. R$12 (novos)', fmt: 'money' },
+  { id: 'investCI', label: 'Invest. CI', fmt: 'money' },
+  { id: 'investOutras', label: 'Outras Promoções', fmt: 'money' },
+  { id: 'taxaGratis', label: 'Taxa Grátis (loja)', fmt: 'money' },
+  { id: 'ads', label: 'ADS', fmt: 'money' },
+  { id: 'totalInvest', label: 'Investimento Total (Loja + ADS)', fmt: 'money' },
+  { id: 'pctInvestGmv', label: '% Invest./GMV', fmt: 'pct' },
+  { id: 'subsidioIfood', label: 'Subsídio iFood', fmt: 'money' },
+  { id: 'roi', label: 'ROI (GMV/Total Invest. − 1)', fmt: 'dec' },
+  { id: 'cpo', label: 'CPO (Total Invest./Pedidos)', fmt: 'money' },
+  { id: 'avaliacaoMedia', label: 'Avaliação Média', fmt: 'dec' }
+];
+function investMetricInfo(id){ return INVEST_METRICS.find(m=>m.id===id); }
 const NETWORK_ID = 'rede-toda';
 const TIJUCA_ID = 'tijuca-regiao';
 const ZONASUL_ID = 'zonasul-regiao';
@@ -684,6 +741,66 @@ function renderFechado(){
   });
 }
 
+/* ================= INVESTIMENTO ================= */
+let investMonth = MONTHS[MONTHS.length-1];
+const investMonthSel = document.getElementById('invest-month-select');
+investMonthSel.innerHTML = MONTHS.map(m=>
+  `<option value="${m}" ${m===investMonth?'selected':''}>${MONTH_LABEL[m]||m}</option>`
+).join('');
+investMonthSel.addEventListener('change', ()=>{
+  investMonth = investMonthSel.value; renderInvest();
+});
+const INVEST_SUMMARY_IDS = ['investLoja','ads','totalInvest','pctInvestGmv','roi','cpo','subsidioIfood'];
+const INVEST_COMPOSICAO_IDS = ['investHits','investR12','investCI','investOutras','taxaGratis','ads'];
+const INVEST_COMPOSICAO_COLORS = ['#5e1255','#8a4a82','#1c8a53','#5fb98a','#D98A2B','#E8B573'];
+function buildInvestInsights(cur, prev){
+  const out = [];
+  if(cur.gmv && cur.pctInvestGmv!=null){
+    if(cur.pctInvestGmv>=3) out.push(insightHtml('alert', `Investimento equivale a ${formatNumberPtBR(cur.pctInvestGmv,1)}% do GMV neste mês — acima do usual.`));
+    else out.push(insightHtml('info', `Investimento equivale a ${formatNumberPtBR(cur.pctInvestGmv,1)}% do GMV neste mês.`));
+  }
+  if(prev){
+    const d = pctChange(prev.totalInvest, cur.totalInvest);
+    if(d!=null && isFinite(d)){
+      if(d>=15) out.push(insightHtml('alert', `Investimento Total cresceu ${formatNumberPtBR(Math.abs(d),1)}% em relação ao mês anterior.`));
+      else if(d<=-15) out.push(insightHtml('positive', `Investimento Total caiu ${formatNumberPtBR(Math.abs(d),1)}% em relação ao mês anterior.`));
+    }
+  }
+  if((cur.ads||0)>0 && (cur.investLoja||0)===0){
+    out.push(insightHtml('info', 'Investimento neste mês veio só de ADS, sem promoções próprias da loja.'));
+  }
+  if(!out.length) out.push(insightHtml('info', 'Sem dados suficientes para gerar leitura automática do investimento deste mês.'));
+  return out.join('');
+}
+function renderInvest(){
+  const storeId = readStoreSelect('storeSelectInvest');
+  const idx = MONTHS.indexOf(investMonth);
+  const prevMonth = idx>0 ? MONTHS[idx-1] : null;
+  const cur = getScopeData(storeId, 'closed', investMonth) || {};
+  const prev = prevMonth ? getScopeData(storeId, 'closed', prevMonth) : null;
+
+  document.getElementById('invest-kpis').innerHTML = INVEST_SUMMARY_IDS.map(id=>{
+    const m = investMetricInfo(id);
+    return kpiTile(m.label, cur[id], m.fmt, prev ? prev[id] : null);
+  }).join('');
+  document.getElementById('invest-insights').innerHTML = buildInvestInsights(cur, prev);
+
+  const monthLabel = MONTH_LABEL[investMonth] || investMonth;
+  document.getElementById('invest-composicao-sub').textContent = `Composição do investimento em ${monthLabel} — ${scopeLabel(storeId)}.`;
+  svgBarChart(document.getElementById('invest-composicao'), {
+    labels: INVEST_COMPOSICAO_IDS.map(id=>investMetricInfo(id).label),
+    values: INVEST_COMPOSICAO_IDS.map(id=>cur[id]||0),
+    colors: INVEST_COMPOSICAO_COLORS,
+    fmtKind: 'money'
+  });
+
+  document.getElementById('invest-bar-sub').textContent = `Investimento Total (Loja + ADS) em ${monthLabel}, por loja.`;
+  const barValues = STORES.map(s => (DATA[s.id].closed[investMonth]||{}).totalInvest || 0);
+  svgBarChart(document.getElementById('invest-bar'), {
+    labels: BAR_LABELS, values: barValues, colors: BAR_COLORS, fmtKind: 'money'
+  });
+}
+
 /* ---------------- Comparativo Ano x Ano (aba própria) ---------------- */
 // A planilha cobre Nov/2025 -> Nov/2026, então só o mês de novembro tem par de mesmo mês em anos
 // diferentes hoje (novembro25 x novembro). Isso é descoberto dinamicamente comparando a chave do
@@ -842,7 +959,7 @@ function renderParcial(){
 }
 
 /* ---------------- store selects (um por aba, sincronizados) + tabs wiring ---------------- */
-const STORE_SELECT_IDS = ['storeSelectFechado','storeSelectParcial','storeSelectAnoAno'];
+const STORE_SELECT_IDS = ['storeSelectFechado','storeSelectParcial','storeSelectAnoAno','storeSelectInvest'];
 const storeSelectEls = STORE_SELECT_IDS.map(id=>document.getElementById(id));
 storeSelectEls.forEach(buildStoreSelect);
 function readStoreSelect(id){ const el = document.getElementById(id); return (el && el.value) || NETWORK_ID; }
@@ -866,6 +983,7 @@ function renderAll(){
   try { renderFechado(); } catch(e){ console.error('renderFechado falhou:', e); }
   try { renderParcial(); } catch(e){ console.error('renderParcial falhou:', e); }
   try { renderAnoAno(); } catch(e){ console.error('renderAnoAno falhou:', e); }
+  try { renderInvest(); } catch(e){ console.error('renderInvest falhou:', e); }
 }
 renderAll();
 

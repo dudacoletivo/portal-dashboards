@@ -194,11 +194,18 @@
       { id: 'conversao', label: 'Conversão', fmt: 'pct' },
       { id: 'pctRetornantes', label: '% Retornantes', fmt: 'pct' },
       { id: 'frequencia', label: 'Frequência', fmt: 'dec' },
+      { id: 'investLoja', label: 'Invest. Loja (total)', fmt: 'money' }
+    ];
+
+    // Discriminação do investimento — vive numa lista separada (aba própria "Investimento" no
+    // dashboard, não nos KPIs de Mês Fechado/Parcial/Ano x Ano) pra não poluir a primeira tela
+    // com muitos quadrados; ver clientes/cumbuca.html.
+    const INVEST_METRICS = [
       { id: 'investLoja', label: 'Invest. Loja (total)', fmt: 'money' },
-      { id: 'investHits', label: '· Invest. Hits', fmt: 'money' },
-      { id: 'investR12', label: '· Invest. R$12 (novos)', fmt: 'money' },
-      { id: 'investCI', label: '· Invest. CI', fmt: 'money' },
-      { id: 'investOutras', label: '· Outras Promoções', fmt: 'money' },
+      { id: 'investHits', label: 'Invest. Hits', fmt: 'money' },
+      { id: 'investR12', label: 'Invest. R$12 (novos)', fmt: 'money' },
+      { id: 'investCI', label: 'Invest. CI', fmt: 'money' },
+      { id: 'investOutras', label: 'Outras Promoções', fmt: 'money' },
       { id: 'taxaGratis', label: 'Taxa Grátis (loja)', fmt: 'money' },
       { id: 'ads', label: 'ADS', fmt: 'money' },
       { id: 'totalInvest', label: 'Investimento Total (Loja + ADS)', fmt: 'money' },
@@ -209,7 +216,7 @@
       { id: 'avaliacaoMedia', label: 'Avaliação Média', fmt: 'dec' }
     ];
 
-    return { DATA: DATA, STORES: STORES, METRICS: METRICS };
+    return { DATA: DATA, STORES: STORES, METRICS: METRICS, INVEST_METRICS: INVEST_METRICS };
   }
 
   function init() {
