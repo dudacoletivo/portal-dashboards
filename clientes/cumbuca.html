@@ -281,8 +281,28 @@ no navegador (Safari/Chrome).</div></noscript>
           <select id="anoano-month-select"></select>
         </div>
       </div>
-      <p class="sub" id="anoano-sub"></p>
-      <div class="table-scroll"><table id="anoano-table"></table></div>
+    </div>
+    <div class="card">
+      <h2>Leitura automática</h2>
+      <p class="sub">Comparando o mesmo mês nos dois anos.</p>
+      <div class="insights" id="anoano-insights"></div>
+    </div>
+    <div class="card">
+      <div class="grid2">
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <h2 style="margin-bottom:0">2025 × 2026</h2>
+            <select id="anoano-bar-metric" style="margin-bottom:0"></select>
+          </div>
+          <p class="sub" id="anoano-bar-sub"></p>
+          <div class="chartbox" id="anoano-bar"></div>
+        </div>
+        <div>
+          <h2>Tabela completa</h2>
+          <p class="sub" id="anoano-sub"></p>
+          <div class="table-scroll"><table id="anoano-table"></table></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -385,19 +405,25 @@ const MONTHS = discoverFechadoMonths();
 const PARTIAL_MONTHS = discoverPartialMonths();
 
 /* ---------------- store <select> builder ---------------- */
-function buildStoreSelect(sel){
+function buildStoreSelect(sel, excludeId){
   sel.innerHTML = '';
-  const optNet = document.createElement('option');
-  optNet.value = NETWORK_ID; optNet.textContent = '🌐 Rede Toda (todas as lojas)';
-  sel.appendChild(optNet);
-  const optTijuca = document.createElement('option');
-  optTijuca.value = TIJUCA_ID; optTijuca.textContent = '📍 Tijuca (todas as marcas)';
-  sel.appendChild(optTijuca);
-  const optZonaSul = document.createElement('option');
-  optZonaSul.value = ZONASUL_ID; optZonaSul.textContent = '📍 Zona Sul (todas as marcas)';
-  sel.appendChild(optZonaSul);
+  if(excludeId!==NETWORK_ID){
+    const optNet = document.createElement('option');
+    optNet.value = NETWORK_ID; optNet.textContent = '🌐 Rede Toda (todas as lojas)';
+    sel.appendChild(optNet);
+  }
+  if(excludeId!==TIJUCA_ID){
+    const optTijuca = document.createElement('option');
+    optTijuca.value = TIJUCA_ID; optTijuca.textContent = '📍 Tijuca (todas as marcas)';
+    sel.appendChild(optTijuca);
+  }
+  if(excludeId!==ZONASUL_ID){
+    const optZonaSul = document.createElement('option');
+    optZonaSul.value = ZONASUL_ID; optZonaSul.textContent = '📍 Zona Sul (todas as marcas)';
+    sel.appendChild(optZonaSul);
+  }
   const byBrand = {};
-  STORES.forEach(s=>{ (byBrand[s.brand] = byBrand[s.brand] || []).push(s); });
+  STORES.forEach(s=>{ if(s.id!==excludeId) (byBrand[s.brand] = byBrand[s.brand] || []).push(s); });
   Object.keys(byBrand).forEach(brand=>{
     const grp = document.createElement('optgroup');
     grp.label = brand;
@@ -428,12 +454,13 @@ function softenColor(hex, amt){
   const mix = c => Math.round(c + (255-c)*amt);
   return `rgb(${mix(r)},${mix(g)},${mix(b)})`;
 }
-function buildCompareSelect(sel){
-  buildStoreSelect(sel);
+function buildCompareSelect(sel, excludeId){
+  const prevValue = sel.value;
+  buildStoreSelect(sel, excludeId);
   const optNone = document.createElement('option');
   optNone.value = ''; optNone.textContent = '+ Comparar com…';
   sel.insertBefore(optNone, sel.firstChild);
-  sel.value = '';
+  sel.value = (prevValue && prevValue!==excludeId && Array.from(sel.options).some(o=>o.value===prevValue)) ? prevValue : '';
 }
 
 /* ---------------- tiny SVG chart helpers ---------------- */
@@ -629,6 +656,7 @@ function renderFechado(){
   const lineMetric = metricInfo(lineMetricId) || METRICS[0];
   const lineVals = MONTHS.map(m => { const d = getScopeData(storeId,'closed',m); return d ? d[lineMetricId] : null; });
   const lineSeries = [{name: scopeLabel(storeId), color:'#5e1255', values: lineVals.map(v=>v||0)}];
+  buildCompareSelect(fechadoLineCompareSel, storeId);
   const compareId = fechadoLineCompareSel.value;
   if(compareId && compareId!==storeId){
     const compareVals = MONTHS.map(m => { const d = getScopeData(compareId,'closed',m); return d ? d[lineMetricId] : null; });
@@ -659,7 +687,29 @@ anoanoMonthSel.innerHTML = MONTHS.map(m=>
   `<option value="${m}" ${m===anoanoMonth?'selected':''}>${MONTH_LABEL[m]||m}</option>`
 ).join('');
 anoanoMonthSel.addEventListener('change', ()=>{ anoanoMonth = anoanoMonthSel.value; renderAnoAno(); });
+const anoanoBarMetricSel = document.getElementById('anoano-bar-metric');
+anoanoBarMetricSel.innerHTML = METRICS.map(m=>`<option value="${m.id}" ${m.id==='gmv'?'selected':''}>${esc(m.label)}</option>`).join('');
+anoanoBarMetricSel.addEventListener('change', renderAnoAno);
 
+function buildAnoAnoInsights(storeId, dOld, dNew, label){
+  const out = [];
+  const dGmv = pctChange(dOld.gmv, dNew.gmv);
+  if(dGmv!=null && isFinite(dGmv)){
+    if(dGmv>=5) out.push(insightHtml('positive', `GMV de ${esc(label)} cresceu ${formatNumberPtBR(Math.abs(dGmv),1)}% em relação ao mesmo mês de 2025.`));
+    else if(dGmv<=-5) out.push(insightHtml('alert', `GMV de ${esc(label)} caiu ${formatNumberPtBR(Math.abs(dGmv),1)}% em relação ao mesmo mês de 2025.`));
+    else out.push(insightHtml('info', `GMV de ${esc(label)} ficou estável em relação ao mesmo mês de 2025 (${formatNumberPtBR(dGmv,1)}%).`));
+  }
+  const dPed = pctChange(dOld.vendas, dNew.vendas);
+  if(dPed!=null && isFinite(dPed) && dPed<=-10){
+    out.push(insightHtml('alert', `Pedidos caíram ${formatNumberPtBR(Math.abs(dPed),1)}% em relação ao mesmo mês de 2025.`));
+  }
+  const dNovos = pctChange(dOld.novos, dNew.novos);
+  if(dNovos!=null && isFinite(dNovos) && dNovos>=10){
+    out.push(insightHtml('positive', `Clientes novos cresceram ${formatNumberPtBR(Math.abs(dNovos),1)}% em relação ao mesmo mês de 2025.`));
+  }
+  if(!out.length) out.push(insightHtml('info', `Sem variações relevantes em ${esc(label)} na comparação ano a ano.`));
+  return out.join('');
+}
 function renderAnoAno(){
   const storeId = readStoreSelect('storeSelectAnoAno');
   const fechadoMonth = anoanoMonth;
@@ -670,13 +720,19 @@ function renderAnoAno(){
   const dNew = getScopeData(storeId, 'closed', keyNew);
   const sub = document.getElementById('anoano-sub');
   const tbl = document.getElementById('anoano-table');
+  const insightsEl = document.getElementById('anoano-insights');
+  const barSub = document.getElementById('anoano-bar-sub');
   const label = MONTH_LABEL[base] || base;
   if(!dOld || !dNew){
     sub.textContent = scopeLabel(storeId) + ' · ' + label + '.';
     tbl.innerHTML = '<tbody><tr><td class="empty-state">Sem dado do mesmo mês no ano anterior disponível ainda.</td></tr></tbody>';
+    insightsEl.innerHTML = insightHtml('info', 'Sem o mesmo mês no ano anterior disponível ainda para comparar.');
+    barSub.textContent = scopeLabel(storeId) + ' · ' + label + '.';
+    document.getElementById('anoano-bar').innerHTML = '<p class="empty-state">Sem dado do mesmo mês no ano anterior disponível ainda.</p>';
     return;
   }
   sub.textContent = scopeLabel(storeId) + ' · ' + label + ': 2025 vs. 2026.';
+  insightsEl.innerHTML = buildAnoAnoInsights(storeId, dOld, dNew, label);
   const rows = METRICS.map(m=>{
     const a = dOld[m.id], b = dNew[m.id];
     const d = pctChange(a,b);
@@ -688,6 +744,17 @@ function renderAnoAno(){
     return `<tr><td class="store">${esc(m.label)}</td><td>${fmt(a,m.fmt)}</td><td>${fmt(b,m.fmt)}</td><td>${deltaHtml}</td></tr>`;
   }).join('');
   tbl.innerHTML = `<thead><tr><th>Indicador</th><th>${esc(label)} 2025</th><th>${esc(label)} 2026</th><th>Variação</th></tr></thead><tbody>${rows}</tbody>`;
+
+  // bar chart: ano anterior x ano atual, pro indicador selecionado
+  const barMetricId = anoanoBarMetricSel.value || 'gmv';
+  const barMetric = metricInfo(barMetricId) || METRICS[0];
+  barSub.textContent = scopeLabel(storeId) + ' · ' + label;
+  svgBarChart(document.getElementById('anoano-bar'), {
+    labels: [label+' 2025', label+' 2026'],
+    values: [dOld[barMetricId]||0, dNew[barMetricId]||0],
+    colors: ['#c9a8c3','#5e1255'],
+    fmtKind: barMetric.fmt
+  });
 }
 
 /* ================= PARCIAL ================= */
@@ -724,6 +791,7 @@ function renderParcial(){
   // line chart: GMV do corte selecionado, em todos os meses parciais disponíveis, com comparação opcional
   const lineVals = PARTIAL_MONTHS.map(m => { const d = getScopeData(storeId,parcialPeriod,m); return d ? d.gmv : null; });
   const parcialLineSeries = [{name: scopeLabel(storeId), color:'#5e1255', values: lineVals.map(v=>v||0)}];
+  buildCompareSelect(parcialLineCompareSel, storeId);
   const parcialCompareId = parcialLineCompareSel.value;
   if(parcialCompareId && parcialCompareId!==storeId){
     const compareVals = PARTIAL_MONTHS.map(m => { const d = getScopeData(parcialCompareId,parcialPeriod,m); return d ? d.gmv : null; });
