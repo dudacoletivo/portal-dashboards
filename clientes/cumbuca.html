@@ -727,6 +727,9 @@ function renderAll(){
 }
 renderAll();
 
+var fallbackBanner = document.getElementById('js-fallback-banner');
+if (fallbackBanner) fallbackBanner.style.display = 'none';
+
 window.__cumbucaRerender = renderAll;
 }
 
