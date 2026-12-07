@@ -1,118 +1,199 @@
-// Sincronização ao vivo do dashboard Cumbuca com a planilha [Cumbuca] Dashboard.
-// Cobre Mês Fechado + Parcial (DATA_CLOSED / DATA_PARTIAL), que por sua vez alimentam
-// também as abas Status de Alavancas, Investimento e Diagnóstico Parcial (derivadas).
+// Sincronização ao vivo do dashboard Cumbuca com a planilha "Cumbuca — Performance iFood
+// Nov25-Nov26" (substituiu em 07/12/2026 a planilha antiga "[Cumbuca] Dashboard", que usava um
+// formato diferente e alimentava um dashboard com 8 abas — Alavancas/Investimento/Diagnóstico
+// Parcial/Ações/Projeção/Regressão foram todas descontinuadas a pedido do cliente; o dashboard
+// atual só tem Mês Fechado e Parcial).
 //
-// Requer assets/sheets-sync.js e assets/live-status-ui.js já carregados, rodando depois
-// do bloco principal do dashboard (DATA_CLOSED/DATA_PARTIAL/renderAll ou equivalentes já definidos).
+// 6 unidades (3 linhas de produto × 2 lojas) no mesmo formato multi-bloco usado por Delli/Garami/
+// Manekineko ("── 01-07 ──"/"── 01-14 ──"/"── 01-21 ──"/"── Mês Fechado ──"). A planilha também
+// tem uma aba "Consolidado" já somada, mas (como no Manekineko) não é buscada aqui: o motor do
+// dashboard soma as 6 lojas sozinho pra computar "Rede Toda", e os números batem com o
+// Consolidado (conferido manualmente), então uma 7ª requisição seria redundante.
+//
+// Essa planilha cobre Nov/2025 → Nov/2026 (13 meses, só um par de mesmo mês em anos diferentes:
+// Nov/25 × Nov/26) — mesma convenção de chave de mês com sufixo de ano usada no Bubbeleh/
+// Manekineko (ver MONTH_KEY_PT/monthKeyFromLabel).
+//
+// Requer assets/sheets-sync.js e assets/live-status-ui.js já carregados, e que este script rode
+// DEPOIS do bloco principal do dashboard (startDashboardSafely/initDashboard já definidos).
 (function () {
-  const SHEET_ID = '1MhK4Bx4CZhWJG9ei1TNFvJsVEac8wgdWzFhRSWq245o';
+  const SHEET_ID = '1Q9b5tknrxlnu9EpH5Av9r3Tr8x8GX2Rp8N93FoRhk3c';
 
-  const BRANDS = [
-    { closedGid: '952557577', partialGid: '0', prefix: 'Cumbuca' },
-    { closedGid: '1352476829', partialGid: '277359977', prefix: 'Cumbuca Brasileira' },
-    { closedGid: '1897441660', partialGid: '352375394', prefix: 'Wraps' }
+  const UNITS = [
+    { id: 'saudavel-tijuca', brand: 'Cumbuca Saudável', unit: 'Tijuca', color: '#5e1255', gid: '519081708' },
+    { id: 'saudavel-zonasul', brand: 'Cumbuca Saudável', unit: 'Zona Sul', color: '#8a4a82', gid: '1682324451' },
+    { id: 'brasileira-tijuca', brand: 'Cumbuca Brasileira', unit: 'Tijuca', color: '#1c8a53', gid: '517509232' },
+    { id: 'brasileira-zonasul', brand: 'Cumbuca Brasileira', unit: 'Zona Sul', color: '#5fb98a', gid: '1769732086' },
+    { id: 'wraps-tijuca', brand: 'Wraps Cumbuca', unit: 'Tijuca', color: '#D98A2B', gid: '1127224878' },
+    { id: 'wraps-zonasul', brand: 'Wraps Cumbuca', unit: 'Zona Sul', color: '#E8B573', gid: '1434377032' }
   ];
 
-  const METRIC_ORDER = ['VENDAS', 'GMV', 'TM', 'NOVOS', 'VISITAS', 'CONVERSÃO %', 'Budget de investimento', 'PROMOÇÕES + ADS', 'SUB IFOOD', 'CPO', 'ROI'];
+  const MONTH_ABBR_PT = { JAN: 'janeiro', FEV: 'fevereiro', MAR: 'marco', ABR: 'abril', MAI: 'maio', JUN: 'junho', JUL: 'julho', AGO: 'agosto', SET: 'setembro', OUT: 'outubro', NOV: 'novembro', DEZ: 'dezembro' };
 
-  function properCase(s) {
-    return s.trim().split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+  // "Dez/25" -> dezembro25; "Nov" (sem ano) -> novembro (2026, implícito nesta planilha).
+  function monthKeyFromLabel(s) {
+    const raw = (s || '').trim();
+    if (!raw) return null;
+    const upper = raw.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const m = /([A-Z]{3})/.exec(upper);
+    if (!m) return null;
+    const base = MONTH_ABBR_PT[m[1]];
+    if (!base) return null;
+    const is25 = /\/25|2025/.test(raw);
+    return is25 ? base + '25' : base;
   }
 
-  async function buildClosed() {
-    const out = {};
-    for (const brand of BRANDS) {
-      const rows = await SheetsSync.fetchCsvRows(SHEET_ID, brand.closedGid);
-      const generic = SheetsSync.parseMonthlyLikeSheet(rows, METRIC_ORDER);
-      Object.keys(generic).forEach(unitRaw => {
-        const key = `${brand.prefix} - ${properCase(unitRaw)}`;
-        const metrics = {};
-        Object.keys(generic[unitRaw]).forEach(metricKey => {
-          const vals = {};
-          Object.keys(generic[unitRaw][metricKey]).forEach(monthName => { vals[monthName.toLowerCase()] = generic[unitRaw][metricKey][monthName]; });
-          metrics[metricKey] = vals;
-        });
-        out[key] = metrics;
+  function parseNum(v) {
+    if (v === null || v === undefined || v === '') return null;
+    let s = String(v).trim();
+    if (/^[-–—]$/.test(s)) return null;
+    s = s.replace(/R\$\s?/g, '').replace(/%/g, '').trim();
+    if (s.indexOf(',') !== -1) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    const n = parseFloat(s);
+    return isFinite(n) ? n : null;
+  }
+  function parsePercent(raw) {
+    const n = parseNum(raw);
+    if (n === null) return null;
+    const hasPct = typeof raw === 'string' && raw.indexOf('%') !== -1;
+    return hasPct ? n : n * 100;
+  }
+
+  // Nomes de métrica deste dashboard — DIFERENTE do Delli/Garami/Manekineko (sem ROI/CPO/ADS/
+  // Subsídio iFood aqui; em troca tem a segmentação de clientes retornantes/recorrentes/únicos
+  // que o resto do portal não tem).
+  function metricKeyFor(name) {
+    const n = (name || '').trim().toUpperCase();
+    if (/^PEDIDOS/.test(n)) return 'vendas';
+    if (/^GMV/.test(n)) return 'gmv';
+    if (/^TICKET M/.test(n)) return 'tm';
+    if (/^CLIENTES NOVOS/.test(n)) return 'novos';
+    if (/^CLIENTES RETORNANTES/.test(n)) return 'retornantesUnicos';
+    if (/^CLIENTES RECORRENTES/.test(n)) return 'recorrentesPedidos';
+    if (/^CLIENTES [UÚ]NICOS/.test(n)) return 'unicos';
+    if (/^FREQU[EÊ]NCIA/.test(n)) return 'frequencia';
+    if (/^% RETORNANTES/.test(n)) return 'pctRetornantes';
+    if (/^VISITAS/.test(n)) return 'visitas';
+    if (/^CONVERS/.test(n)) return 'conversao';
+    if (/^INVEST\. LOJA/.test(n)) return 'investLoja';
+    return null;
+  }
+  const PERCENT_KEYS = new Set(['conversao', 'pctRetornantes']);
+
+  function parseBlockLabel(cell) {
+    const s = (cell || '').trim();
+    const m = /^[—–\-─]{1,2}\s*(.+?)\s*[—–\-─]{1,2}$/.exec(s);
+    if (!m) return null;
+    const label = m[1].trim();
+    const plain = label.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    if (plain === 'MES FECHADO') return 'CLOSED';
+    const wm = /^(\d{1,2})-(\d{1,2})$/.exec(label);
+    if (wm) return 'w' + parseInt(wm[2], 10);
+    return null;
+  }
+  const WINDOW_TO_PERIOD = { w7: '7d', w14: '14d', w21: '21d', w28: '28d' };
+
+  // Lê uma aba de loja inteira (blocos "── 01-07 ──"/.../"── Mês Fechado ──" empilhados) ->
+  // { '7d':{mes:flat}, '14d':{...}, '21d':{...}, '28d':{...}, closed:{mes:flat} }. Ignora as
+  // linhas indentadas de sub-detalhe do investimento ("  · Invest. Hits" etc.) — elas não têm
+  // dado próprio no KPI, só compõem "Invest. Loja (total)". Também descarta qualquer coluna de
+  // mês marcada "(parcial)" no cabeçalho (nenhuma encontrada nesta planilha hoje, mas é a mesma
+  // proteção adotada depois do caso do Garami/Ipoke em 30/11/2026, onde uma planilha irmã tratou
+  // uma coluna parcial como se fosse "Mês Fechado" e distorceu os números).
+  function parseUnitTab(rows) {
+    const out = { '7d': {}, '14d': {}, '21d': {}, '28d': {}, closed: {} };
+    let blockType = null, cols = null, seenInBlock = null;
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r] || [];
+      const first = (row[0] || '').trim();
+      const blockKind = parseBlockLabel(first);
+      if (blockKind) { blockType = blockKind; cols = null; seenInBlock = new Set(); continue; }
+      if (/m[eé]trica$/i.test(first)) {
+        cols = [];
+        for (let c = 1; c < row.length; c++) {
+          const label = row[c] || '';
+          if (/parcial/i.test(label)) continue;
+          const mk = monthKeyFromLabel(label);
+          if (mk) cols.push({ c: c, month: mk });
+        }
+        seenInBlock = new Set();
+        continue;
+      }
+      if (!blockType || !cols || !cols.length) continue;
+      const metricName = row[0];
+      if (!metricName || /^\s*[·•]/.test(metricName)) continue;
+      const key = metricKeyFor(metricName);
+      if (!key) continue;
+      if (seenInBlock.has(key)) continue;
+      seenInBlock.add(key);
+      const bucket = blockType === 'CLOSED' ? 'closed' : WINDOW_TO_PERIOD[blockType];
+      if (!bucket) continue;
+      cols.forEach(function (col) {
+        const val = PERCENT_KEYS.has(key) ? parsePercent(row[col.c]) : parseNum(row[col.c]);
+        out[bucket][col.month] = out[bucket][col.month] || {};
+        out[bucket][col.month][key] = val;
       });
     }
-    if (!Object.keys(out).length) throw new Error('Nenhuma loja encontrada (mês fechado)');
     return out;
   }
 
-  async function buildPartial() {
-    const out = {};
-    for (const brand of BRANDS) {
-      const rows = await SheetsSync.fetchCsvRows(SHEET_ID, brand.partialGid);
-      const generic = SheetsSync.parseCumulativeLikeSheet(rows, METRIC_ORDER);
-      Object.keys(generic).forEach(unitRaw => {
-        const key = `${brand.prefix} - ${properCase(unitRaw)}`;
-        out[key] = out[key] || {};
-        Object.keys(generic[unitRaw]).forEach(metricKey => {
-          Object.keys(generic[unitRaw][metricKey]).forEach(period => {
-            const dayKey = 'w' + String(parseInt(period.split('-')[1], 10));
-            out[key][dayKey] = out[key][dayKey] || {};
-            const monthVals = generic[unitRaw][metricKey][period];
-            const vals = {};
-            Object.keys(monthVals).forEach(monthName => { vals[monthName.toLowerCase()] = monthVals[monthName]; });
-            out[key][dayKey][metricKey] = vals;
-          });
-        });
-      });
+  // O endpoint gviz/tq se confunde com a linha de rótulo de bloco ("── 01-07 ──", só a coluna A
+  // preenchida) antes do cabeçalho real — usa o endpoint de exportação CSV direto.
+  async function fetchCsvRowsExport(sheetId, gid, timeoutMs) {
+    const controller = new AbortController();
+    const t = setTimeout(function () { controller.abort(); }, timeoutMs || 10000);
+    try {
+      const url = 'https://docs.google.com/spreadsheets/d/' + sheetId + '/export?format=csv&gid=' + gid;
+      const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = await res.text();
+      if (!text || !text.trim()) throw new Error('CSV vazio');
+      return SheetsSync.parseCsv(text);
+    } finally {
+      clearTimeout(t);
     }
-    if (!Object.keys(out).length) throw new Error('Nenhuma loja encontrada (parcial)');
-
-    // Backstop: cumbuca.html acessa DATA_PARTIAL[loja][janela]['GMV'][mês] direto, sem checar
-    // se existe, em vários lugares. Se uma loja ainda não tiver uma janela/métrica na planilha
-    // (ex: virada de marca fez faltar 3 das 4 janelas por um tempo), isso quebrava a tela
-    // inteira. Preenchendo com objetos vazios aqui, o pior caso vira "undefined" num valor,
-    // não mais um erro fatal.
-    const ALL_WINDOWS = ['w7', 'w14', 'w21', 'w28'];
-    Object.keys(out).forEach(key => {
-      ALL_WINDOWS.forEach(w => {
-        out[key][w] = out[key][w] || {};
-        METRIC_ORDER.forEach(m => { out[key][w][m] = out[key][w][m] || {}; });
-      });
-    });
-
-    return { partial: out };
   }
 
   async function loadLive() {
-    const [closed, { partial }] = await Promise.all([buildClosed(), buildPartial()]);
-    return { closed, partial };
-  }
+    const unitRows = await Promise.all(UNITS.map(function (u) { return fetchCsvRowsExport(SHEET_ID, u.gid); }));
+    const DATA = {};
+    UNITS.forEach(function (u, i) { DATA[u.id] = parseUnitTab(unitRows[i]); });
+    if (!Object.keys(DATA).some(function (id) { return Object.keys(DATA[id].closed).length; })) {
+      throw new Error('Nenhuma unidade com mês fechado encontrado nas 6 abas');
+    }
 
-  function rerenderAll() {
-    // Espelha o que init() faz em cumbuca.html, sem repetir o registro dos listeners de evento
-    // (senão cada "Atualizar" duplicaria os handlers de change nos seletores).
-    safe('seletores', () => { populateSelectors('F'); populateSelectors('P'); populateMonthSelects(); });
-    safe('sincronizar meses parciais', () => {
-      syncMonthOptionsToWindow('P_month', 'P_window');
-      syncMonthOptionsToWindow('alavMonth', 'alavWindow');
-      syncMonthOptionsToWindow('invMonth', 'invWindow');
-      syncMonthOptionsToWindow('parcialA', 'parcialWindow');
-      syncMonthOptionsToWindow('parcialB', 'parcialWindow');
+    const STORES = UNITS.map(function (u) {
+      return { id: u.id, brand: u.brand, unit: u.unit, color: u.color, closedMonths: Object.keys(DATA[u.id].closed) };
     });
-    safe('Dash Fechado', () => renderDashScreen('F'));
-    safe('Dash Parcial', () => renderDashScreen('P'));
-    safe('Alavancas', renderLeverage);
-    safe('Investimento', renderInvestimento);
-    safe('Diagnóstico Parcial', renderParcial);
-    safe('Projeção', () => { populateProjStoreSelect(); renderProjecao(); });
-    safe('Regressão', () => { populateRegSelects(); renderRegressao(); });
+
+    const METRICS = [
+      { id: 'gmv', label: 'GMV', fmt: 'money' },
+      { id: 'vendas', label: 'Pedidos', fmt: 'int' },
+      { id: 'tm', label: 'Ticket Médio', fmt: 'money' },
+      { id: 'novos', label: 'Clientes Novos', fmt: 'int' },
+      { id: 'unicos', label: 'Clientes Únicos', fmt: 'int' },
+      { id: 'recorrentesPedidos', label: 'Pedidos Recorrentes', fmt: 'int' },
+      { id: 'visitas', label: 'Visitas', fmt: 'int' },
+      { id: 'conversao', label: 'Conversão', fmt: 'pct' },
+      { id: 'pctRetornantes', label: '% Retornantes', fmt: 'pct' },
+      { id: 'frequencia', label: 'Frequência', fmt: 'dec' },
+      { id: 'investLoja', label: 'Invest. Loja', fmt: 'money' }
+    ];
+
+    return { DATA: DATA, STORES: STORES, METRICS: METRICS };
   }
 
   function init() {
     const ui = createLiveStatusUI();
-
     async function refresh(isManual) {
       ui.setStatus('loading');
       ui.setBusy(true);
       try {
         const fresh = await loadLive();
-        SheetsSync.mutateObjectInPlace(DATA_CLOSED, fresh.closed);
-        SheetsSync.mutateObjectInPlace(DATA_PARTIAL, fresh.partial);
-        rerenderAll();
+        window.__LIVE_RAW = fresh;
+        if (typeof startDashboardSafely === 'function') startDashboardSafely();
+        else if (typeof initDashboard === 'function') initDashboard();
         ui.setStatus('live');
       } catch (e) {
         console.warn('[live-sync] Falha ao buscar dados da planilha, mantendo snapshot embutido:', e);
@@ -121,8 +202,7 @@
         ui.setBusy(false);
       }
     }
-
-    ui.onRefreshClick(() => refresh(true));
+    ui.onRefreshClick(function () { refresh(true); });
     refresh(false);
   }
 
