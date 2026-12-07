@@ -120,6 +120,13 @@
     padding:2px 8px;border-radius:999px;}
   .delta.up{color:var(--good);background:var(--good-bg);}
   .delta.down{color:var(--bad);background:var(--bad-bg);}
+  .insights{display:flex;flex-direction:column;gap:8px;}
+  .insight{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:var(--radius-sm);
+    font-size:.85rem;line-height:1.4;border:1px solid transparent;}
+  .insight .ico{font-size:1rem;line-height:1.4;}
+  .insight.positive{background:var(--good-bg);color:#155229;border-color:#c9e6d3;}
+  .insight.alert{background:var(--bad-bg);color:var(--bad);border-color:#f3caca;}
+  .insight.info{background:#eef3f7;color:#1c5570;border-color:#cfe4ec;}
   .delta.flat{color:var(--neutral);background:var(--neutral-bg);}
 
   .grid2{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;}
@@ -183,15 +190,23 @@ no navegador (Safari/Chrome).</div></noscript>
       <div class="kpirow" id="fechado-kpis"></div>
     </div>
     <div class="card">
+      <h2>Leitura automática</h2>
+      <p class="sub">Destaques e alertas gerados a partir da variação do mês selecionado.</p>
+      <div class="insights" id="fechado-insights"></div>
+    </div>
+    <div class="card">
       <div class="grid2">
         <div>
-          <h2>Evolução de GMV</h2>
-          <p class="sub">Todos os meses fechados disponíveis.</p>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <h2 style="margin-bottom:0">Evolução</h2>
+            <select id="fechado-line-metric" style="margin-bottom:0"></select>
+          </div>
+          <p class="sub" id="fechado-line-sub">Todos os meses fechados disponíveis.</p>
           <div class="chartbox" id="fechado-line"></div>
         </div>
         <div>
           <h2>Por loja</h2>
-          <p class="sub">GMV do mês selecionado, por loja.</p>
+          <p class="sub" id="fechado-bar-sub">GMV do mês selecionado, por loja.</p>
           <div class="chartbox" id="fechado-bar"></div>
         </div>
       </div>
@@ -218,6 +233,11 @@ no navegador (Safari/Chrome).</div></noscript>
         </div>
       </div>
       <div class="kpirow" id="parcial-kpis"></div>
+    </div>
+    <div class="card">
+      <h2>Leitura automática</h2>
+      <p class="sub">Comparando com o mesmo corte do mês anterior.</p>
+      <div class="insights" id="parcial-insights"></div>
     </div>
     <div class="card">
       <div class="grid2">
@@ -312,6 +332,10 @@ function deltaBits(d){
   const cls = d>0.05?'up':(d<-0.05?'down':'flat');
   const arrow = d>0.05?'▲':(d<-0.05?'▼':'▬');
   return {cls, arrow};
+}
+function insightHtml(type, text){
+  const icon = type==='positive' ? '✅' : (type==='alert' ? '⚠️' : 'ℹ️');
+  return `<div class="insight ${type}"><span class="ico">${icon}</span><span>${text}</span></div>`;
 }
 
 function storesWithData(period, month, filterFn){
@@ -470,7 +494,74 @@ fechadoMonthSel.innerHTML = MONTHS.map(m=>
 fechadoMonthSel.addEventListener('change', ()=>{
   fechadoMonth = fechadoMonthSel.value; renderFechado();
 });
+const fechadoLineMetricSel = document.getElementById('fechado-line-metric');
+fechadoLineMetricSel.innerHTML = METRICS.map(m=>`<option value="${m.id}" ${m.id==='gmv'?'selected':''}>${esc(m.label)}</option>`).join('');
+fechadoLineMetricSel.addEventListener('change', renderFechado);
 
+function regionFilterFor(storeId){
+  return storeId===NETWORK_ID ? null : REGION_FILTERS[storeId];
+}
+function bestWorstStore(period, month, prevMonth, filterFn){
+  if(!prevMonth) return null;
+  const deltas = STORES.filter(s=>!filterFn || filterFn(s)).map(s=>{
+    const a = (DATA[s.id][period]||{})[prevMonth], b = (DATA[s.id][period]||{})[month];
+    if(!a || !b) return null;
+    const d = pctChange(a.gmv, b.gmv);
+    return (d==null || !isFinite(d)) ? null : {store:s, d};
+  }).filter(Boolean);
+  if(deltas.length<2) return null;
+  deltas.sort((x,y)=>y.d-x.d);
+  return {best: deltas[0], worst: deltas[deltas.length-1]};
+}
+function buildFechadoInsights(storeId, cur, prev, month, prevMonth){
+  const out = [];
+  const monthLabel = esc(MONTH_LABEL[month]||month);
+  if(prev){
+    const dGmv = pctChange(prev.gmv, cur.gmv);
+    if(dGmv!=null && isFinite(dGmv)){
+      if(dGmv>=5) out.push(insightHtml('positive', `GMV de ${monthLabel} cresceu ${formatNumberPtBR(Math.abs(dGmv),1)}% em relação ao mês anterior.`));
+      else if(dGmv<=-5) out.push(insightHtml('alert', `GMV de ${monthLabel} caiu ${formatNumberPtBR(Math.abs(dGmv),1)}% em relação ao mês anterior.`));
+      else out.push(insightHtml('info', `GMV de ${monthLabel} ficou estável em relação ao mês anterior (${formatNumberPtBR(dGmv,1)}%).`));
+    }
+    const dConv = pctChange(prev.conversao, cur.conversao);
+    if(dConv!=null && isFinite(dConv) && dConv<=-10){
+      out.push(insightHtml('alert', `Conversão caiu ${formatNumberPtBR(Math.abs(dConv),1)}% em relação ao mês anterior.`));
+    }
+    const dRet = pctChange(prev.pctRetornantes, cur.pctRetornantes);
+    if(dRet!=null && isFinite(dRet) && dRet<=-10){
+      out.push(insightHtml('alert', `% de clientes retornantes caiu ${formatNumberPtBR(Math.abs(dRet),1)}% em relação ao mês anterior.`));
+    }
+  }
+  const bw = bestWorstStore('closed', month, prevMonth, regionFilterFor(storeId));
+  if(bw && bw.best.store.id!==bw.worst.store.id){
+    out.push(insightHtml('positive', `Melhor evolução de GMV: ${esc(bw.best.store.brand)} ${esc(bw.best.store.unit)} (${bw.best.d>=0?'+':''}${formatNumberPtBR(bw.best.d,1)}%).`));
+    if(bw.worst.d<0) out.push(insightHtml('alert', `Pior evolução de GMV: ${esc(bw.worst.store.brand)} ${esc(bw.worst.store.unit)} (${formatNumberPtBR(bw.worst.d,1)}%).`));
+  }
+  if(!out.length) out.push(insightHtml('info', 'Sem dados suficientes para gerar leitura automática deste mês.'));
+  return out.join('');
+}
+function buildParcialInsights(storeId, cur, prev, periodLabel){
+  const out = [];
+  if(prev){
+    const dGmv = pctChange(prev.gmv, cur.gmv);
+    if(dGmv!=null && isFinite(dGmv)){
+      if(dGmv>=5) out.push(insightHtml('positive', `GMV no corte ${periodLabel} está ${formatNumberPtBR(Math.abs(dGmv),1)}% acima do mesmo corte do mês anterior.`));
+      else if(dGmv<=-5) out.push(insightHtml('alert', `GMV no corte ${periodLabel} está ${formatNumberPtBR(Math.abs(dGmv),1)}% abaixo do mesmo corte do mês anterior.`));
+      else out.push(insightHtml('info', `GMV no corte ${periodLabel} está estável em relação ao mesmo corte do mês anterior.`));
+    }
+    const dPed = pctChange(prev.vendas, cur.vendas);
+    if(dPed!=null && isFinite(dPed) && dPed<=-10){
+      out.push(insightHtml('alert', `Pedidos no corte ${periodLabel} caíram ${formatNumberPtBR(Math.abs(dPed),1)}% em relação ao mesmo corte do mês anterior.`));
+    }
+    const dNovos = pctChange(prev.novos, cur.novos);
+    if(dNovos!=null && isFinite(dNovos) && dNovos>=10){
+      out.push(insightHtml('positive', `Clientes novos no corte ${periodLabel} cresceram ${formatNumberPtBR(Math.abs(dNovos),1)}% em relação ao mesmo corte do mês anterior.`));
+    }
+  } else {
+    out.push(insightHtml('info', 'Sem o mesmo corte do mês anterior para comparar ainda.'));
+  }
+  return out.join('');
+}
 function renderFechado(){
   const storeId = readStoreSelect('storeSelectFechado');
   const idx = MONTHS.indexOf(fechadoMonth);
@@ -480,13 +571,17 @@ function renderFechado(){
   document.getElementById('fechado-kpis').innerHTML = METRICS.map(m=>
     kpiTile(m.label, cur[m.id], m.fmt, prev ? prev[m.id] : null)
   ).join('');
+  document.getElementById('fechado-insights').innerHTML = buildFechadoInsights(storeId, cur, prev, fechadoMonth, prevMonth);
 
   // line chart: GMV evolution across all closed months, for current scope
-  const lineVals = MONTHS.map(m => { const d = getScopeData(storeId,'closed',m); return d ? d.gmv : null; });
+  const lineMetricId = fechadoLineMetricSel.value || 'gmv';
+  const lineMetric = metricInfo(lineMetricId) || METRICS[0];
+  const lineVals = MONTHS.map(m => { const d = getScopeData(storeId,'closed',m); return d ? d[lineMetricId] : null; });
+  document.getElementById('fechado-line-sub').textContent = 'Todos os meses fechados disponíveis.';
   svgLineChart(document.getElementById('fechado-line'), {
     labels: MONTHS.map(m=>(MONTH_LABEL[m]||m).slice(0,3)),
-    series: [{name:'GMV', color:'#5e1255', values: lineVals.map(v=>v||0)}],
-    fmtKind: 'money'
+    series: [{name:lineMetric.label, color:'#5e1255', values: lineVals.map(v=>v||0)}],
+    fmtKind: lineMetric.fmt
   });
 
   // bar chart: comparação entre as 6 lojas no mês selecionado
@@ -564,6 +659,7 @@ function renderParcial(){
   ).join('');
 
   const periodLabel = 'Dias 01–' + String(parseInt(parcialPeriod,10)).padStart(2,'0');
+  document.getElementById('parcial-insights').innerHTML = buildParcialInsights(storeId, cur, prev, periodLabel);
 
   // line chart: GMV do corte selecionado, em todos os meses parciais disponíveis
   const lineVals = PARTIAL_MONTHS.map(m => { const d = getScopeData(storeId,parcialPeriod,m); return d ? d.gmv : null; });
