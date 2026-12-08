@@ -980,6 +980,53 @@ function discoverTop20Months(scopeId){
 }
 function formatMonthShort(m){ return (MONTH_LABEL[m]||m).slice(0,3)+'/26'; }
 
+// --- Cancelamentos (dado estático, ver assets/live/cumbuca-cancelamentos.js) ---
+// Vem de PDFs mensais de operação, não da planilha ao vivo, e é um ranking da rede toda — os PDFs só
+// trazem o recorte por loja no resumo do mês, não item a item, então não dá pra filtrar por unidade.
+// Os nomes nesses PDFs são a grafia do catálogo "do dia" e às vezes variam do nome já consolidado no
+// Top 20 (ex.: "Estrogonofe Sarado", "Estrogonofe Sarado !", "Estrogonofe Sarado (Lançamento)" são o
+// mesmo prato em dias diferentes). Por isso usa uma chave "soltinha" pra casar os dois lados: mesmo
+// tratamento de acento/caixa do normalizeProductKey do Top 20, tirando parênteses e pontuação solta
+// no final. Isso não junta "Estrogonofe" com "Estrogonoffe" — essa é grafia errada mesmo, tratada
+// como prato "diferente" pelo próprio Top 20 também, então aqui segue o mesmo critério.
+function cancelLooseKey(name){
+  return (name || '')
+    .normalize('NFD').replace(/[̀-ͯ]/g,'')
+    .toLowerCase()
+    .replace(/["']/g,'')
+    .replace(/\s*\([^)]*\)\s*/g,' ')
+    .replace(/[!.,]+\s*$/,'')
+    .replace(/\s+/g,' ')
+    .trim();
+}
+const CANCEL_RAW = window.CUMBUCA_CANCELAMENTOS || {};
+// looseKey -> mês -> {unid, valor, motivo, rank}. rank = posição no ranking de cancelamentos daquele
+// mês (1 = o item mais cancelado da rede), usado pra medir quão grave foi aquele mês pro produto.
+const CANCEL_INDEX = {};
+Object.keys(CANCEL_RAW).forEach(month=>{
+  const acc = {};
+  CANCEL_RAW[month].forEach((row, i)=>{
+    const lk = cancelLooseKey(row.item);
+    const a = acc[lk] = acc[lk] || { unid:0, valor:0, bestUnid:-1, motivo:'', rank: i+1 };
+    a.unid += row.unid||0;
+    a.valor += row.valor||0;
+    a.rank = Math.min(a.rank, i+1);
+    if((row.unid||0) > a.bestUnid){ a.bestUnid = row.unid||0; a.motivo = row.motivo||''; }
+  });
+  Object.keys(acc).forEach(lk=>{
+    CANCEL_INDEX[lk] = CANCEL_INDEX[lk] || {};
+    CANCEL_INDEX[lk][month] = acc[lk];
+  });
+});
+function cancelDataFor(productName, month){
+  const lk = cancelLooseKey(productName);
+  return (CANCEL_INDEX[lk] && CANCEL_INDEX[lk][month]) || null;
+}
+// "Notável" pra disparar leitura automática/alertas: ficou entre os 15 mais cancelados da rede
+// naquele mês, ou passou de 10 unidades canceladas — qualquer um dos dois já é sinal de algo fora
+// do normal (o ranking completo tem 70-90 itens por mês, a maioria com 1-2 unidades).
+function cancelIsNotable(cd){ return !!cd && (cd.rank<=15 || cd.unid>=10); }
+
 const PRODUTO_INDICADORES = [
   { id:'qty', label:'Qtd. vendida', fmt:'int' },
   { id:'revenue', label:'Faturamento', fmt:'money' },
@@ -1054,6 +1101,25 @@ function buildProdutosHighlights(storeId){
   if(saidas.length){
     out.push(insightHtml('alert', `Saíram do Top 20 em ${formatMonthShort(curM)}: ${saidas.slice(0,3).map(p=>esc(p.name)).join(', ')}${saidas.length>3?'…':''}.`));
   }
+  // Cruza cancelamentos com queda de vendas no mesmo mês — só faz sentido na visão "Rede Toda",
+  // já que o dado de cancelamento (ver cancelLooseKey acima) não vem separado por loja.
+  if(storeId===PRODUTOS_SCOPE_ALL){
+    const stAll = top20DataForScope(PRODUTOS_SCOPE_ALL);
+    const hits = [];
+    Object.values(stAll.byProduct).forEach(p=>{
+      const cd = cancelDataFor(p.name, curM);
+      if(!cancelIsNotable(cd)) return;
+      const qtyNow = p.monthly[curM] ? p.monthly[curM].qty : null;
+      const qtyPrev = p.monthly[prevM] ? p.monthly[prevM].qty : null;
+      if(qtyNow==null || !qtyPrev) return;
+      const d = pctChange(qtyPrev, qtyNow);
+      if(d!=null && isFinite(d) && d<=-5) hits.push({name:p.name, d, cd});
+    });
+    hits.sort((a,b)=>a.d-b.d);
+    hits.slice(0,2).forEach(h=>{
+      out.push(insightHtml('alert', `${esc(h.name)} teve ${fmt(h.cd.unid,'int')} cancelamentos em ${formatMonthShort(curM)} (motivo mais comum: "${esc(h.cd.motivo)}") e a venda caiu ${formatNumberPtBR(Math.abs(h.d),1)}% no mesmo mês — pode ser um fator operacional por trás da queda.`));
+    });
+  }
   if(!out.length) out.push(insightHtml('info', 'Sem mudanças relevantes no ranking de produtos no último mês.'));
   return out.join('');
 }
@@ -1119,6 +1185,30 @@ function buildProdutoInsights(months, prod){
       out.push(insightHtml(dTotal>=0?'positive':'alert', `Desde ${formatMonthShort(firstM)}, a quantidade vendida ${dTotal>=0?'cresceu':'caiu'} ${formatNumberPtBR(Math.abs(dTotal),1)}% até ${formatMonthShort(lastM)}.`));
     }
   }
+  // Cancelamentos (dado da rede toda, ver cancelLooseKey) no mês mais recente em que houve dado
+  // notável pra esse produto — cruza com a venda do mesmo mês pra ver se pode ter relação.
+  const cancelMonths = months.filter(m=>cancelIsNotable(cancelDataFor(prod.name, m)));
+  if(cancelMonths.length){
+    const cm = cancelMonths[cancelMonths.length-1];
+    const cd = cancelDataFor(prod.name, cm);
+    const idx = months.indexOf(cm);
+    const prevM = idx>0 ? months[idx-1] : null;
+    const qtyNow = prod.monthly[cm] ? prod.monthly[cm].qty : null;
+    const qtyPrev = prevM && prod.monthly[prevM] ? prod.monthly[prevM].qty : null;
+    const dQty = (qtyNow!=null && qtyPrev) ? pctChange(qtyPrev, qtyNow) : null;
+    let msg = `Em ${formatMonthShort(cm)}, ${fmt(cd.unid,'int')} unidades foram canceladas na rede (${fmt(cd.valor,'money')}) — motivo mais comum: "${esc(cd.motivo)}".`;
+    if(dQty!=null && isFinite(dQty)){
+      if(dQty<=-5){
+        msg += ` Nesse mês a quantidade vendida caiu ${formatNumberPtBR(Math.abs(dQty),1)}% — os cancelamentos podem ter contribuído.`;
+        out.push(insightHtml('alert', msg));
+      } else {
+        msg += ` Mesmo assim, a quantidade vendida ${dQty>=0?'cresceu':'caiu'} ${formatNumberPtBR(Math.abs(dQty),1)}% — não parece ter afetado a venda.`;
+        out.push(insightHtml('info', msg));
+      }
+    } else {
+      out.push(insightHtml('info', msg));
+    }
+  }
   if(!out.length) out.push(insightHtml('info','Sem variações relevantes.'));
   return out.join('');
 }
@@ -1147,10 +1237,15 @@ function renderProdutoEvolucao(){
   });
   const rows = months.map(m=>{
     const e = prod ? prod.monthly[m] : null;
-    if(!e) return `<tr><td>${formatMonthShort(m)}</td><td colspan="6" class="empty-state">Fora do Top 20</td></tr>`;
-    return `<tr><td>${formatMonthShort(m)}</td><td>${e.rank}</td><td>${fmt(e.qty,'int')}</td><td>${fmt(e.revenue,'money')}</td><td>${fmt(e.precoMedio,'money')}</td><td>${fmt(e.visitas,'int')}</td><td>${fmt(e.pctMix,'pct')}</td></tr>`;
+    // Cancelamentos são da rede toda (não dá pra filtrar por loja, ver cancelLooseKey acima) —
+    // aparecem aqui mesmo filtrando por uma unidade só, como contexto do que rolou com o produto.
+    const cd = prod ? cancelDataFor(prod.name, m) : null;
+    const cancelCell = cd ? fmt(cd.unid,'int') : '—';
+    const motivoCell = cd ? esc(cd.motivo) : '—';
+    if(!e) return `<tr><td>${formatMonthShort(m)}</td><td colspan="6" class="empty-state">Fora do Top 20</td><td>${cancelCell}</td><td>${motivoCell}</td></tr>`;
+    return `<tr><td>${formatMonthShort(m)}</td><td>${e.rank}</td><td>${fmt(e.qty,'int')}</td><td>${fmt(e.revenue,'money')}</td><td>${fmt(e.precoMedio,'money')}</td><td>${fmt(e.visitas,'int')}</td><td>${fmt(e.pctMix,'pct')}</td><td>${cancelCell}</td><td>${motivoCell}</td></tr>`;
   }).join('');
-  document.getElementById('produtos-detalhe-table').innerHTML = `<thead><tr><th>Mês</th><th>#</th><th>Qtd.</th><th>Faturamento</th><th>Preço médio</th><th>Visualizações</th><th>% mix</th></tr></thead><tbody>${rows}</tbody>`;
+  document.getElementById('produtos-detalhe-table').innerHTML = `<thead><tr><th>Mês</th><th>#</th><th>Qtd.</th><th>Faturamento</th><th>Preço médio</th><th>Visualizações</th><th>% mix</th><th>Cancelados (rede)</th><th>Motivo principal</th></tr></thead><tbody>${rows}</tbody>`;
 }
 
 function renderProdutos(){
@@ -1360,6 +1455,7 @@ function startDashboardSafely(){
 }
 startDashboardSafely();
 </script>
+<script src="../assets/live/cumbuca-cancelamentos.js"></script>
 <script src="../assets/live/cumbuca.js"></script>
 </body>
 </html>
