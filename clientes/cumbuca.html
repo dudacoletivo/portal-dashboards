@@ -140,6 +140,11 @@
   tbody td{padding:8px 10px;border-bottom:1px solid var(--line);}
   tbody tr:hover{background:#FBF8F2;}
   .table-scroll{overflow-x:auto;}
+  /* Ao lado de um gráfico, uma tabela com muitas linhas (ex.: Top 20) ficava bem mais alta que o
+     gráfico e sobrava um vão em branco enorme embaixo dele na mesma linha do grid — trava a altura
+     e deixa a tabela rolar, com o cabeçalho fixo, igualando a altura ao do gráfico ao lado. */
+  .table-scroll.table-capped{max-height:360px;overflow-y:auto;}
+  .table-scroll.table-capped thead th{position:sticky;top:0;background:var(--card,#fff);z-index:1;}
 
   footer.foot{margin-top:26px;text-align:center;color:var(--ink-soft);font-size:.78rem;}
   .empty-state{padding:30px;text-align:center;color:var(--ink-soft);font-size:.9rem;}
@@ -375,7 +380,7 @@ no navegador (Safari/Chrome).</div></noscript>
       <div class="insights" id="produtos-produto-insights" style="margin-bottom:14px;"></div>
       <div class="grid2">
         <div class="chartbox" id="produtos-evolucao-chart"></div>
-        <div class="table-scroll"><table id="produtos-detalhe-table"></table></div>
+        <div class="table-scroll table-capped"><table id="produtos-detalhe-table"></table></div>
       </div>
     </div>
     <div class="card">
@@ -388,7 +393,7 @@ no navegador (Safari/Chrome).</div></noscript>
         <div>
           <h2>Top 20 do mês</h2>
           <p class="sub" id="produtos-rank-table-sub"></p>
-          <div class="table-scroll"><table id="produtos-rank-table"></table></div>
+          <div class="table-scroll table-capped"><table id="produtos-rank-table"></table></div>
         </div>
       </div>
     </div>
