@@ -350,7 +350,7 @@ no navegador (Safari/Chrome).</div></noscript>
   <section class="panel" id="panel-produtos">
     <div class="card">
       <h2>Evolução de Produtos</h2>
-      <p class="sub">Catálogo de itens vendidos no iFood, por loja, desde Jul/26 — primeiro mês com esse dado. Visualizações não foram registradas em Jul/26.</p>
+      <p class="sub">Catálogo de itens vendidos no iFood, desde Jul/26 — primeiro mês com esse dado. Visualizações não foram registradas em Jul/26. Rede Toda e "as duas lojas" de uma marca juntam o Top 20 de cada unidade — um produto que não entrava no Top 20 de nenhuma loja sozinha não aparece aqui.</p>
       <div class="filterbar">
         <div class="filtergroup">
           <label class="title">Loja</label>
@@ -362,20 +362,6 @@ no navegador (Safari/Chrome).</div></noscript>
       <h2>Leitura automática</h2>
       <p class="sub">Destaques comparando os dois meses mais recentes disponíveis no ranking.</p>
       <div class="insights" id="produtos-insights"></div>
-    </div>
-    <div class="card">
-      <div class="grid2">
-        <div>
-          <h2>Ranking atual</h2>
-          <p class="sub" id="produtos-rank-sub"></p>
-          <div class="chartbox" id="produtos-rank-chart"></div>
-        </div>
-        <div>
-          <h2>Top 20 do mês</h2>
-          <p class="sub" id="produtos-rank-table-sub"></p>
-          <div class="table-scroll"><table id="produtos-rank-table"></table></div>
-        </div>
-      </div>
     </div>
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -390,6 +376,20 @@ no navegador (Safari/Chrome).</div></noscript>
       <div class="grid2">
         <div class="chartbox" id="produtos-evolucao-chart"></div>
         <div class="table-scroll"><table id="produtos-detalhe-table"></table></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="grid2">
+        <div>
+          <h2>Ranking atual</h2>
+          <p class="sub" id="produtos-rank-sub"></p>
+          <div class="chartbox" id="produtos-rank-chart"></div>
+        </div>
+        <div>
+          <h2>Top 20 do mês</h2>
+          <p class="sub" id="produtos-rank-table-sub"></p>
+          <div class="table-scroll"><table id="produtos-rank-table"></table></div>
+        </div>
       </div>
     </div>
   </section>
@@ -459,7 +459,7 @@ function fmt(val, kind){
   if(kind==='dec') return formatNumberPtBR(val, 2);
   return formatNumberPtBR(Math.round(val), 0);
 }
-function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
 function metricInfo(id){ return METRICS.find(m=>m.id===id); }
 function storeInfo(id){ return STORES.find(s=>s.id===id); }
 function pctChange(a,b){ if(!a) return null; return ((b-a)/Math.abs(a))*100; }
@@ -584,7 +584,10 @@ function buildCompareSelect(sel, excludeId){
 const CHART_FONT = "font-family='Manrope, sans-serif'";
 function wrapLabel(t){ return t; }
 function svgBarChart(el, {labels, values, colors, fmtKind}){
-  const W=640,H=250, padL=54,padR=16,padT=18,padB=44;
+  // Com mais de 6 barras, rótulos horizontais colados embaixo se sobrepõem (nomes de produto são
+  // bem mais longos que nome de loja) — inclina o texto e abre espaço embaixo pra caber.
+  const manyBars = values.length>6;
+  const W=640,H=250, padL=54,padR=16,padT=18,padB=(manyBars?64:44);
   const innerW=W-padL-padR, innerH=H-padT-padB;
   const maxV = Math.max(...values, 0.0001);
   const barGap = innerW/values.length;
@@ -603,7 +606,11 @@ function svgBarChart(el, {labels, values, colors, fmtKind}){
     const y = padT + innerH - h;
     bars += `<rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="7" fill="${colors[i]}"/>`;
     bars += `<text x="${x+barW/2}" y="${y-6}" font-size="10.5" font-weight="700" text-anchor="middle" fill="#20201D" ${CHART_FONT}>${fmt(v,fmtKind).replace('R$ ','')}</text>`;
-    labelsSvg += `<text x="${x+barW/2}" y="${H-padB+18}" font-size="9.5" text-anchor="middle" fill="#5c5a55" ${CHART_FONT}>${esc(wrapLabel(labels[i]))}</text>`;
+    if(manyBars){
+      labelsSvg += `<text x="${x+barW/2}" y="${H-padB+14}" font-size="9" text-anchor="end" fill="#5c5a55" ${CHART_FONT} transform="rotate(-35 ${x+barW/2} ${H-padB+14})">${esc(wrapLabel(labels[i]))}</text>`;
+    } else {
+      labelsSvg += `<text x="${x+barW/2}" y="${H-padB+18}" font-size="9.5" text-anchor="middle" fill="#5c5a55" ${CHART_FONT}>${esc(wrapLabel(labels[i]))}</text>`;
+    }
   });
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${gridSvg}${bars}${labelsSvg}</svg>`;
 }
@@ -624,8 +631,14 @@ function svgLineChart(el, {labels, series, fmtKind}){
   const innerW=W-padL-padR, innerH=H-padT-padB;
   var all = [];
   for (var si_ = 0; si_ < series.length; si_++) all = all.concat(series[si_].values);
-  const maxV = Math.max(...all, 0.0001)*1.12;
-  const minV = Math.min(0, Math.min(...all, 0));
+  // Não força o eixo a incluir o zero: numa métrica que nunca chega perto disso (ex.: Qtd. vendida
+  // de um produto, sempre na casa das centenas), isso deixava metade do gráfico em branco. Só
+  // mantém o piso em 0 quando os dados já passam perto dele, pra não sugerir valor negativo à toa.
+  const dataMax = Math.max(...all, 0.0001), dataMin = Math.min(...all, 0.0001);
+  const span = (dataMax-dataMin) || dataMax || 1;
+  const maxV = dataMax + span*0.12;
+  let minV = dataMin - span*0.12;
+  if(dataMin>=0 && minV<0) minV = 0;
   const stepX = innerW/(labels.length-1||1);
   const yFor = v => padT + innerH - (innerH*(v-minV)/((maxV-minV)||1));
   const xFor = i => padL + stepX*i;
@@ -854,15 +867,50 @@ function renderInvest(){
 }
 
 /* ================= EVOLUÇÃO DE PRODUTOS ================= */
-// Diferente dos outros filtros de loja, este não tem "Rede Toda"/Tijuca/Zona Sul: o ranking Top 20
-// é por unidade só, então somar lojas distintas misturaria rankings diferentes sem sentido.
-function buildStoreOnlySelect(sel){
+// Além das 6 unidades, o filtro de loja aqui também aceita Rede Toda e "as duas lojas" de uma
+// marca — o Top 20 original é só por unidade, então essas opções são calculadas juntando os
+// rankings das unidades envolvidas (ver mergedTop20Products). Isso significa que o ranking
+// agregado só enxerga produtos que já apareciam no Top 20 de alguma unidade naquele mês — não é
+// o Top 20 "de verdade" da rede/marca, é a união do que cada loja já reportava.
+const PRODUTOS_SCOPE_ALL = 'produtos:rede-toda';
+function produtosBrandScopeId(brand){ return 'produtos:brand:'+brand; }
+function produtosUnitIdsForScope(scopeId){
+  if(scopeId===PRODUTOS_SCOPE_ALL) return STORES.map(s=>s.id);
+  if(scopeId && scopeId.indexOf('produtos:brand:')===0){
+    const brand = scopeId.slice('produtos:brand:'.length);
+    return STORES.filter(s=>s.brand===brand).map(s=>s.id);
+  }
+  return [scopeId];
+}
+function produtosScopeLabel(scopeId){
+  if(scopeId===PRODUTOS_SCOPE_ALL) return 'Rede Toda';
+  if(scopeId && scopeId.indexOf('produtos:brand:')===0) return scopeId.slice('produtos:brand:'.length) + ' (as duas lojas)';
+  return scopeLabel(scopeId);
+}
+function produtosScopeColor(scopeId){
+  if(scopeId===PRODUTOS_SCOPE_ALL) return '#5e1255';
+  if(scopeId && scopeId.indexOf('produtos:brand:')===0){
+    const brand = scopeId.slice('produtos:brand:'.length);
+    const s = STORES.find(x=>x.brand===brand);
+    return s ? s.color : '#5e1255';
+  }
+  return scopeColor(scopeId);
+}
+function buildProdutosStoreSelect(sel){
+  const prevValue = sel.value;
   sel.innerHTML = '';
+  const optAll = document.createElement('option');
+  optAll.value = PRODUTOS_SCOPE_ALL; optAll.textContent = '🌐 Rede Toda (todas as lojas)';
+  sel.appendChild(optAll);
   const byBrand = {};
   STORES.forEach(s=>{ (byBrand[s.brand] = byBrand[s.brand] || []).push(s); });
   Object.keys(byBrand).forEach(brand=>{
     const grp = document.createElement('optgroup');
     grp.label = brand;
+    const optBrand = document.createElement('option');
+    optBrand.value = produtosBrandScopeId(brand);
+    optBrand.textContent = '📍 ' + brand + ' (as duas lojas)';
+    grp.appendChild(optBrand);
     byBrand[brand].forEach(s=>{
       const o = document.createElement('option');
       o.value = s.id; o.textContent = s.unit;
@@ -870,9 +918,56 @@ function buildStoreOnlySelect(sel){
     });
     sel.appendChild(grp);
   });
+  if(prevValue && Array.from(sel.options).some(o=>o.value===prevValue)) sel.value = prevValue;
 }
-function discoverTop20Months(storeId){
-  const st = TOP20[storeId];
+
+// Junta o Top 20 de uma ou mais unidades num ranking só: soma Qtd./Faturamento/Pedidos/
+// Visualizações do mesmo produto (pela chave normalizada) e recalcula Preço médio, % do mix e
+// % em promoção a partir dos totais — não dá pra só somar essas três, são médias/proporções.
+function mergedTop20Products(unitIds){
+  if(unitIds.length===1) return TOP20[unitIds[0]] || null;
+  const monthsSet = new Set();
+  unitIds.forEach(id=>{ const st = TOP20[id]; if(st) Object.keys(st.byMonth).forEach(m=>monthsSet.add(m)); });
+  if(!monthsSet.size) return null;
+  const byMonth = {}, byProduct = {};
+  sortMonths([...monthsSet]).forEach(month=>{
+    const acc = {};
+    unitIds.forEach(id=>{
+      const list = TOP20[id] && TOP20[id].byMonth[month];
+      if(!list) return;
+      list.forEach(item=>{
+        const a = acc[item.key] = acc[item.key] || { key:item.key, name:item.name, qty:0, revenue:0, pedidos:0, visitas:0, visitasKnown:false, promoQty:0 };
+        a.qty += item.qty||0;
+        a.revenue += item.revenue||0;
+        a.pedidos += item.pedidos||0;
+        if(item.visitas!=null){ a.visitas += item.visitas; a.visitasKnown = true; }
+        if(item.pctPromo!=null) a.promoQty += (item.pctPromo/100)*(item.qty||0);
+        a.name = item.name;
+      });
+    });
+    const totalQty = Object.values(acc).reduce((s,a)=>s+a.qty,0);
+    const merged = Object.values(acc).map(a=>({
+      key: a.key, name: a.name, qty: a.qty, revenue: a.revenue, pedidos: a.pedidos,
+      visitas: a.visitasKnown ? a.visitas : null,
+      precoMedio: a.qty ? a.revenue/a.qty : null,
+      pctMix: totalQty ? (a.qty/totalQty*100) : null,
+      pctPromo: a.qty ? (a.promoQty/a.qty*100) : null
+    })).sort((x,y)=>y.qty-x.qty);
+    merged.forEach((m,i)=>{ m.rank = i+1; });
+    byMonth[month] = merged;
+    merged.forEach(m=>{
+      byProduct[m.key] = byProduct[m.key] || { name:m.name, monthly:{} };
+      byProduct[m.key].name = m.name;
+      byProduct[m.key].monthly[month] = m;
+    });
+  });
+  return { byMonth, byProduct };
+}
+function top20DataForScope(scopeId){
+  return mergedTop20Products(produtosUnitIdsForScope(scopeId));
+}
+function discoverTop20Months(scopeId){
+  const st = top20DataForScope(scopeId);
   return st ? sortMonths(Object.keys(st.byMonth)) : [];
 }
 function formatMonthShort(m){ return (MONTH_LABEL[m]||m).slice(0,3)+'/26'; }
@@ -889,7 +984,7 @@ const PRODUTO_INDICADORES = [
 function produtoIndicadorInfo(id){ return PRODUTO_INDICADORES.find(m=>m.id===id); }
 
 const storeSelectProdutos = document.getElementById('storeSelectProdutos');
-buildStoreOnlySelect(storeSelectProdutos);
+buildProdutosStoreSelect(storeSelectProdutos);
 storeSelectProdutos.addEventListener('change', ()=>{ populateProdutoSelect(); renderProdutos(); });
 
 const produtosIndicadorSel = document.getElementById('produtos-indicador-select');
@@ -901,7 +996,7 @@ produtosProdutoSel.addEventListener('change', renderProdutoEvolucao);
 
 function populateProdutoSelect(){
   const storeId = storeSelectProdutos.value;
-  const st = TOP20[storeId];
+  const st = top20DataForScope(storeId);
   const prevValue = produtosProdutoSel.value;
   if(!st){ produtosProdutoSel.innerHTML = ''; return; }
   const months = discoverTop20Months(storeId);
@@ -925,7 +1020,7 @@ function buildProdutosHighlights(storeId){
     return out.join('');
   }
   const prevM = months[months.length-2], curM = months[months.length-1];
-  const st = TOP20[storeId];
+  const st = top20DataForScope(storeId);
   const prevList = st.byMonth[prevM] || [];
   const curList = st.byMonth[curM] || [];
   const prevKeys = new Set(prevList.map(p=>p.key));
@@ -957,8 +1052,8 @@ function buildProdutosHighlights(storeId){
 function renderProdutosRanking(storeId){
   const months = discoverTop20Months(storeId);
   const lastMonth = months[months.length-1];
-  const st = TOP20[storeId];
-  const list = (st && st.byMonth[lastMonth]) ? st.byMonth[lastMonth].slice().sort((a,b)=>a.rank-b.rank) : [];
+  const st = top20DataForScope(storeId);
+  const list = (st && st.byMonth[lastMonth]) ? st.byMonth[lastMonth].slice().sort((a,b)=>a.rank-b.rank).slice(0,20) : [];
   document.getElementById('produtos-rank-sub').textContent = list.length ? `Top 10 por quantidade vendida em ${formatMonthShort(lastMonth)}.` : 'Sem dados de produtos ainda.';
   if(!list.length){
     document.getElementById('produtos-rank-chart').innerHTML = '';
@@ -970,7 +1065,7 @@ function renderProdutosRanking(storeId){
   svgBarChart(document.getElementById('produtos-rank-chart'), {
     labels: top10.map(p=>p.name.length>16 ? p.name.slice(0,15)+'…' : p.name),
     values: top10.map(p=>p.qty||0),
-    colors: top10.map(()=>scopeColor(storeId)),
+    colors: top10.map(()=>produtosScopeColor(storeId)),
     fmtKind: 'int'
   });
   document.getElementById('produtos-rank-table-sub').textContent = list.length ? `Ranking completo em ${formatMonthShort(lastMonth)}.` : '';
@@ -1018,15 +1113,15 @@ function renderProdutoEvolucao(){
     document.getElementById('produtos-detalhe-table').innerHTML = '';
     return;
   }
-  const st = TOP20[storeId];
+  const st = top20DataForScope(storeId);
   const prod = (st && key) ? st.byProduct[key] : null;
   document.getElementById('produtos-produto-insights').innerHTML = prod ? buildProdutoInsights(months, prod) : '';
   const ind = produtoIndicadorInfo(produtosIndicadorSel.value) || PRODUTO_INDICADORES[0];
   const values = months.map(m => (prod && prod.monthly[m]) ? prod.monthly[m][ind.id] : null);
-  document.getElementById('produtos-evolucao-sub').textContent = prod ? `${ind.label} de "${prod.name}" em ${scopeLabel(storeId)}.` : 'Selecione um produto.';
+  document.getElementById('produtos-evolucao-sub').textContent = prod ? `${ind.label} de "${prod.name}" em ${produtosScopeLabel(storeId)}.` : 'Selecione um produto.';
   svgLineChart(document.getElementById('produtos-evolucao-chart'), {
     labels: months.map(formatMonthShort),
-    series: [{name: prod ? prod.name : '', color: scopeColor(storeId), values: values.map(v=>v||0)}],
+    series: [{name: prod ? prod.name : '', color: produtosScopeColor(storeId), values: values.map(v=>v||0)}],
     fmtKind: ind.fmt
   });
   const rows = months.map(m=>{
