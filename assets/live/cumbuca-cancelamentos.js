@@ -395,3 +395,65 @@ window.CUMBUCA_CANCELAMENTOS = {
 {"item":"Refrigerante Schweppes Citrus 350ml","unid":1,"valor":9.95,"motivo":"O pedido veio com todos os itens errados"}
 ]
 };
+
+// Motivos dos itens cancelados (todas as lojas) — tabela-resumo da seção 1 de cada PDF mensal.
+// Diferente da lista acima (que só guarda o motivo PRINCIPAL de cada item), isso é a distribuição
+// completa de motivos da rede naquele mês: quantas unidades cada motivo explica, não só o mais comum
+// por item. "Outros" agrega os motivos de cauda longa que o PDF não lista individualmente.
+window.CUMBUCA_CANCEL_MOTIVOS = {
+"julho": [
+{"motivo":"O pedido está atrasado","unid":44,"valor":2485.80},
+{"motivo":"O pedido veio com todos os itens errados","unid":42,"valor":2385.80},
+{"motivo":"Cliente não localizado","unid":37,"valor":2281.93},
+{"motivo":"Pedido impróprio para consumo/uso","unid":17,"valor":1204.56},
+{"motivo":"Item indisponível","unid":23,"valor":1099.20},
+{"motivo":"Pedido cancelado por atraso com alerta para loja","unid":14,"valor":830.50},
+{"motivo":"Parte do item ou integrante de um grupo não foi enviado","unid":23,"valor":787.11},
+{"motivo":"O pedido não foi entregue","unid":11,"valor":786.30},
+{"motivo":"Outros (19)","unid":77,"valor":4519.90}
+],
+"agosto": [
+{"motivo":"O pedido está atrasado","unid":68,"valor":3454.35},
+{"motivo":"O pedido veio com todos os itens errados","unid":52,"valor":2914.95},
+{"motivo":"Cliente não localizado","unid":29,"valor":1818.75},
+{"motivo":"Parte do item ou integrante de um grupo não foi enviado","unid":28,"valor":1485.35},
+{"motivo":"O endereço está incompleto e o cliente não atende","unid":20,"valor":1160.70},
+{"motivo":"O pedido veio revirado/violado","unid":19,"valor":1126.35},
+{"motivo":"Sem motivo informado pela fonte (cód. 520)","unid":22,"valor":991.85},
+{"motivo":"Pedido impróprio para consumo/uso","unid":17,"valor":956.25},
+{"motivo":"Outros (28)","unid":105,"valor":6031.05}
+],
+"setembro": [
+{"motivo":"O pedido veio com todos os itens errados","unid":76,"valor":4550.45},
+{"motivo":"O pedido está atrasado","unid":50,"valor":2651.10},
+{"motivo":"O pedido veio revirado/violado","unid":40,"valor":2451.20},
+{"motivo":"Cliente não localizado","unid":32,"valor":1833.50},
+{"motivo":"Parte do item ou integrante de um grupo não foi enviado","unid":49,"valor":1796.95},
+{"motivo":"Ninguém poderá receber o pedido","unid":20,"valor":1191.74},
+{"motivo":"Pedido impróprio para consumo/uso","unid":18,"valor":1061.30},
+{"motivo":"O endereço está incompleto e o cliente não atende","unid":17,"valor":1040.70},
+{"motivo":"Outros (26)","unid":144,"valor":7826.47}
+],
+"outubro": [
+{"motivo":"O pedido veio com todos os itens errados","unid":54,"valor":3307.25},
+{"motivo":"Cliente não localizado","unid":35,"valor":1855.20},
+{"motivo":"Parte do item ou integrante de um grupo não foi enviado","unid":46,"valor":1812.05},
+{"motivo":"O pedido veio revirado/violado","unid":30,"valor":1665.80},
+{"motivo":"Pedido cancelado por atraso com alerta para loja","unid":27,"valor":1535.95},
+{"motivo":"O pedido está atrasado","unid":26,"valor":1489.75},
+{"motivo":"Pedido impróprio para consumo/uso","unid":26,"valor":1329.40},
+{"motivo":"Ninguém poderá receber o pedido","unid":16,"valor":1021.20},
+{"motivo":"Outros (18)","unid":109,"valor":6469.60}
+],
+"novembro": [
+{"motivo":"O pedido veio com todos os itens errados","unid":47,"valor":2994.49},
+{"motivo":"O pedido está atrasado","unid":45,"valor":2634.39},
+{"motivo":"O pedido veio revirado/violado","unid":34,"valor":2085.75},
+{"motivo":"Cliente não localizado","unid":32,"valor":1957.15},
+{"motivo":"Pedido cancelado por atraso com alerta para loja","unid":32,"valor":1941.65},
+{"motivo":"Sem motivo informado pela fonte (cód. 520)","unid":24,"valor":1480.15},
+{"motivo":"Parte do item ou integrante de um grupo não foi enviado","unid":34,"valor":1269.15},
+{"motivo":"O endereço está incompleto e o cliente não atende","unid":18,"valor":1225.55},
+{"motivo":"Outros (20)","unid":78,"valor":4246.69}
+]
+};

@@ -382,6 +382,10 @@ no navegador (Safari/Chrome).</div></noscript>
         <div class="chartbox" id="produtos-evolucao-chart"></div>
         <div class="table-scroll table-capped"><table id="produtos-detalhe-table"></table></div>
       </div>
+      <div style="margin-top:14px;">
+        <p class="sub" id="produtos-cancel-chart-sub" style="margin-bottom:6px;"></p>
+        <div class="chartbox" id="produtos-cancel-chart"></div>
+      </div>
     </div>
     <div class="card">
       <div class="grid2">
@@ -397,6 +401,23 @@ no navegador (Safari/Chrome).</div></noscript>
           <h2>Top 20 do mês</h2>
           <p class="sub" id="produtos-rank-table-sub"></p>
           <div class="table-scroll table-capped"><table id="produtos-rank-table"></table></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <h2 style="margin-bottom:0">Cancelamentos (rede)</h2>
+        <select id="produtos-cancel-month-select" style="margin-bottom:0"></select>
+      </div>
+      <p class="sub" id="produtos-cancel-sub"></p>
+      <div class="grid2">
+        <div>
+          <p class="sub" id="produtos-cancel-motivo-sub" style="margin-bottom:6px;"></p>
+          <div class="chartbox" id="produtos-cancel-motivo-chart"></div>
+        </div>
+        <div>
+          <p class="sub" id="produtos-cancel-top-sub" style="margin-bottom:6px;"></p>
+          <div class="chartbox" id="produtos-cancel-top-chart"></div>
         </div>
       </div>
     </div>
@@ -1026,6 +1047,30 @@ function cancelDataFor(productName, month){
 // naquele mês, ou passou de 10 unidades canceladas — qualquer um dos dois já é sinal de algo fora
 // do normal (o ranking completo tem 70-90 itens por mês, a maioria com 1-2 unidades).
 function cancelIsNotable(cd){ return !!cd && (cd.rank<=15 || cd.unid>=10); }
+// Distribuição completa de motivos de cancelamento da rede por mês (não só o motivo principal por
+// item) — ver seção 1 dos PDFs. Usado pra montar o gráfico de motivos, não a leitura automática.
+const CANCEL_MOTIVOS_RAW = window.CUMBUCA_CANCEL_MOTIVOS || {};
+function cancelMonthsList(){ return sortMonths(Object.keys(CANCEL_RAW)); }
+// Acha a variação de queda/alta de quantidade vendida (mês vs mês anterior) de um item cancelado,
+// somando TODAS as variantes de grafia do Top 20 que caem na mesma looseKey (ex.: "Parmegiana
+// Sarado", "Parmegiana Sarado !" e "Parmegiana Sarado (Lançamento)" são o mesmo prato pro
+// cancelamento, mas entradas diferentes no Top 20 — um lookup 1-pra-1 pegaria só uma variante
+// aleatória e podia cair numa sem dado no mês, mascarando uma queda real).
+function cancelSalesDeltaFor(stAll, itemName, month, prevMonth){
+  if(!stAll || !prevMonth) return null;
+  const lk = cancelLooseKey(itemName);
+  let qtyNow = null, qtyPrev = null, found = false;
+  Object.values(stAll.byProduct).forEach(p=>{
+    if(cancelLooseKey(p.name) !== lk) return;
+    found = true;
+    const n = p.monthly[month] ? p.monthly[month].qty : null;
+    const pr = p.monthly[prevMonth] ? p.monthly[prevMonth].qty : null;
+    if(n!=null) qtyNow = (qtyNow||0) + n;
+    if(pr!=null) qtyPrev = (qtyPrev||0) + pr;
+  });
+  if(!found || qtyNow==null || !qtyPrev) return null;
+  return pctChange(qtyPrev, qtyNow);
+}
 
 const PRODUTO_INDICADORES = [
   { id:'qty', label:'Qtd. vendida', fmt:'int' },
@@ -1042,6 +1087,7 @@ const storeSelectProdutos = document.getElementById('storeSelectProdutos');
 buildProdutosStoreSelect(storeSelectProdutos);
 storeSelectProdutos.addEventListener('change', ()=>{ populateProdutoSelect(); renderProdutos(); });
 document.getElementById('produtos-rank-month-select').addEventListener('change', ()=>{ renderProdutosRanking(storeSelectProdutos.value); });
+document.getElementById('produtos-cancel-month-select').addEventListener('change', renderCancelMotivos);
 
 const produtosIndicadorSel = document.getElementById('produtos-indicador-select');
 produtosIndicadorSel.innerHTML = PRODUTO_INDICADORES.map(m=>`<option value="${m.id}">${esc(m.label)}</option>`).join('');
@@ -1246,6 +1292,78 @@ function renderProdutoEvolucao(){
     return `<tr><td>${formatMonthShort(m)}</td><td>${e.rank}</td><td>${fmt(e.qty,'int')}</td><td>${fmt(e.revenue,'money')}</td><td>${fmt(e.precoMedio,'money')}</td><td>${fmt(e.visitas,'int')}</td><td>${fmt(e.pctMix,'pct')}</td><td>${cancelCell}</td><td>${motivoCell}</td></tr>`;
   }).join('');
   document.getElementById('produtos-detalhe-table').innerHTML = `<thead><tr><th>Mês</th><th>#</th><th>Qtd.</th><th>Faturamento</th><th>Preço médio</th><th>Visualizações</th><th>% mix</th><th>Cancelados (rede)</th><th>Motivo principal</th></tr></thead><tbody>${rows}</tbody>`;
+  const cancelChartEl = document.getElementById('produtos-cancel-chart');
+  const cancelSubEl = document.getElementById('produtos-cancel-chart-sub');
+  if(!prod){
+    cancelChartEl.innerHTML = '';
+    cancelSubEl.textContent = '';
+  } else {
+    const cancelVals = months.map(m => { const cd = cancelDataFor(prod.name, m); return cd ? cd.unid : 0; });
+    if(cancelVals.every(v=>!v)){
+      cancelChartEl.innerHTML = '<p class="empty-state">Sem cancelamentos registrados para esse produto no período.</p>';
+    } else {
+      svgBarChart(cancelChartEl, {
+        labels: months.map(formatMonthShort),
+        values: cancelVals,
+        colors: months.map(()=>'#b23b2e'),
+        fmtKind: 'int'
+      });
+    }
+    cancelSubEl.textContent = `Unidades de "${prod.name}" canceladas na rede, por mês.`;
+  }
+}
+
+function renderCancelMotivos(){
+  const monthSel = document.getElementById('produtos-cancel-month-select');
+  const months = cancelMonthsList();
+  if(months.length){
+    const keepMonth = monthSel.value;
+    monthSel.innerHTML = months.slice().reverse().map(m=>
+      `<option value="${m}" ${m===keepMonth?'selected':''}>${formatMonthShort(m)}</option>`
+    ).join('');
+  }
+  const month = monthSel.value;
+  const motivos = CANCEL_MOTIVOS_RAW[month] || [];
+  const motivoChartEl = document.getElementById('produtos-cancel-motivo-chart');
+  const motivoSubEl = document.getElementById('produtos-cancel-motivo-sub');
+  const topChartEl = document.getElementById('produtos-cancel-top-chart');
+  const topSubEl = document.getElementById('produtos-cancel-top-sub');
+  document.getElementById('produtos-cancel-sub').textContent = months.length
+    ? `Motivos e itens mais cancelados na rede em ${formatMonthShort(month)}, cruzados com a venda do mesmo mês.`
+    : 'Sem dados de cancelamentos ainda.';
+  if(!motivos.length){
+    motivoChartEl.innerHTML = '';
+    motivoSubEl.textContent = '';
+    topChartEl.innerHTML = '';
+    topSubEl.textContent = '';
+    return;
+  }
+  const motivosTop = motivos.slice(0, 8);
+  motivoSubEl.textContent = `Motivos dos itens cancelados (todas as lojas) em ${formatMonthShort(month)}.`;
+  svgBarChart(motivoChartEl, {
+    labels: motivosTop.map(m=>m.motivo.replace(/^Outros.*$/, 'Outros')),
+    values: motivosTop.map(m=>m.unid),
+    colors: motivosTop.map(()=>'#8a5a2e'),
+    fmtKind: 'int'
+  });
+  // Cruza os itens mais cancelados do mês com a venda do próprio produto no Top 20: se ele também
+  // caiu de venda no mesmo mês, pinta de vermelho (sinal de que o problema operacional pode ter
+  // pesado na queda) — senão, cor neutra (teve bastante cancelamento, mas a venda não caiu).
+  const rawMonth = CANCEL_RAW[month] || [];
+  const stAll = top20DataForScope(PRODUTOS_SCOPE_ALL);
+  const top20Months = discoverTop20Months(PRODUTOS_SCOPE_ALL);
+  const idx = top20Months.indexOf(month);
+  const prevMonth = idx>0 ? top20Months[idx-1] : null;
+  const topItens = rawMonth.slice(0, 8).map(row=>
+    ({ name: row.item, unid: row.unid, queda: cancelSalesDeltaFor(stAll, row.item, month, prevMonth) })
+  );
+  topSubEl.textContent = `Itens mais cancelados em ${formatMonthShort(month)} — vermelho = venda também caiu no mês.`;
+  svgBarChart(topChartEl, {
+    labels: topItens.map(i=>i.name),
+    values: topItens.map(i=>i.unid),
+    colors: topItens.map(i=> (i.queda!=null && isFinite(i.queda) && i.queda<=-5) ? '#b23b2e' : '#c9a86a'),
+    fmtKind: 'int'
+  });
 }
 
 function renderProdutos(){
@@ -1253,6 +1371,7 @@ function renderProdutos(){
   document.getElementById('produtos-insights').innerHTML = buildProdutosHighlights(storeId);
   renderProdutosRanking(storeId);
   renderProdutoEvolucao();
+  renderCancelMotivos();
 }
 populateProdutoSelect();
 
