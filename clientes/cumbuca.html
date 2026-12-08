@@ -171,6 +171,7 @@ no navegador (Safari/Chrome).</div></noscript>
     <button class="tab-btn" data-tab="parcial">Parcial</button>
     <button class="tab-btn" data-tab="anoano">Ano x Ano</button>
     <button class="tab-btn" data-tab="invest">Investimento</button>
+    <button class="tab-btn" data-tab="produtos">Evolução de Produtos</button>
   </nav>
 
   <!-- MÊS FECHADO -->
@@ -345,6 +346,54 @@ no navegador (Safari/Chrome).</div></noscript>
     </div>
   </section>
 
+  <!-- EVOLUÇÃO DE PRODUTOS -->
+  <section class="panel" id="panel-produtos">
+    <div class="card">
+      <h2>Evolução de Produtos</h2>
+      <p class="sub">Catálogo de itens vendidos no iFood, por loja, desde Jul/26 — primeiro mês com esse dado. Visualizações não foram registradas em Jul/26.</p>
+      <div class="filterbar">
+        <div class="filtergroup">
+          <label class="title">Loja</label>
+          <select id="storeSelectProdutos"></select>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Leitura automática</h2>
+      <p class="sub">Destaques comparando os dois meses mais recentes disponíveis no ranking.</p>
+      <div class="insights" id="produtos-insights"></div>
+    </div>
+    <div class="card">
+      <div class="grid2">
+        <div>
+          <h2>Ranking atual</h2>
+          <p class="sub" id="produtos-rank-sub"></p>
+          <div class="chartbox" id="produtos-rank-chart"></div>
+        </div>
+        <div>
+          <h2>Top 20 do mês</h2>
+          <p class="sub" id="produtos-rank-table-sub"></p>
+          <div class="table-scroll"><table id="produtos-rank-table"></table></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <h2 style="margin-bottom:0">Evolução do produto</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <select id="produtos-produto-select" style="margin-bottom:0"></select>
+          <select id="produtos-indicador-select" style="margin-bottom:0"></select>
+        </div>
+      </div>
+      <p class="sub" id="produtos-evolucao-sub"></p>
+      <div class="insights" id="produtos-produto-insights" style="margin-bottom:14px;"></div>
+      <div class="grid2">
+        <div class="chartbox" id="produtos-evolucao-chart"></div>
+        <div class="table-scroll"><table id="produtos-detalhe-table"></table></div>
+      </div>
+    </div>
+  </section>
+
   <footer class="foot">Dados sincronizados da planilha "Cumbuca — Performance iFood Nov25-Nov26".</footer>
 </div>
 
@@ -375,6 +424,9 @@ const INVEST_METRICS = RAW.INVEST_METRICS || [
   { id: 'avaliacaoMedia', label: 'Avaliação Média', fmt: 'dec' }
 ];
 function investMetricInfo(id){ return INVEST_METRICS.find(m=>m.id===id); }
+// Ranking "Top 20 Produtos" (aba "Evolução de Produtos") — só vem do RAW quando os dados são
+// buscados ao vivo; o snapshot embutido não tem esse campo, então a aba fica vazia offline.
+const TOP20 = RAW.TOP20 || {};
 const NETWORK_ID = 'rede-toda';
 const TIJUCA_ID = 'tijuca-regiao';
 const ZONASUL_ID = 'zonasul-regiao';
@@ -572,8 +624,8 @@ function svgLineChart(el, {labels, series, fmtKind}){
   const innerW=W-padL-padR, innerH=H-padT-padB;
   var all = [];
   for (var si_ = 0; si_ < series.length; si_++) all = all.concat(series[si_].values);
-  const maxV = Math.max(...all)*1.12;
-  const minV = Math.min(0, Math.min(...all));
+  const maxV = Math.max(...all, 0.0001)*1.12;
+  const minV = Math.min(0, Math.min(...all, 0));
   const stepX = innerW/(labels.length-1||1);
   const yFor = v => padT + innerH - (innerH*(v-minV)/((maxV-minV)||1));
   const xFor = i => padL + stepX*i;
@@ -801,6 +853,198 @@ function renderInvest(){
   });
 }
 
+/* ================= EVOLUÇÃO DE PRODUTOS ================= */
+// Diferente dos outros filtros de loja, este não tem "Rede Toda"/Tijuca/Zona Sul: o ranking Top 20
+// é por unidade só, então somar lojas distintas misturaria rankings diferentes sem sentido.
+function buildStoreOnlySelect(sel){
+  sel.innerHTML = '';
+  const byBrand = {};
+  STORES.forEach(s=>{ (byBrand[s.brand] = byBrand[s.brand] || []).push(s); });
+  Object.keys(byBrand).forEach(brand=>{
+    const grp = document.createElement('optgroup');
+    grp.label = brand;
+    byBrand[brand].forEach(s=>{
+      const o = document.createElement('option');
+      o.value = s.id; o.textContent = s.unit;
+      grp.appendChild(o);
+    });
+    sel.appendChild(grp);
+  });
+}
+function discoverTop20Months(storeId){
+  const st = TOP20[storeId];
+  return st ? sortMonths(Object.keys(st.byMonth)) : [];
+}
+function formatMonthShort(m){ return (MONTH_LABEL[m]||m).slice(0,3)+'/26'; }
+
+const PRODUTO_INDICADORES = [
+  { id:'qty', label:'Qtd. vendida', fmt:'int' },
+  { id:'revenue', label:'Faturamento', fmt:'money' },
+  { id:'pedidos', label:'Pedidos com o item', fmt:'int' },
+  { id:'precoMedio', label:'Preço médio', fmt:'money' },
+  { id:'visitas', label:'Visualizações', fmt:'int' },
+  { id:'pctMix', label:'% do mix da loja', fmt:'pct' },
+  { id:'pctPromo', label:'% vendida em promoção', fmt:'pct' }
+];
+function produtoIndicadorInfo(id){ return PRODUTO_INDICADORES.find(m=>m.id===id); }
+
+const storeSelectProdutos = document.getElementById('storeSelectProdutos');
+buildStoreOnlySelect(storeSelectProdutos);
+storeSelectProdutos.addEventListener('change', ()=>{ populateProdutoSelect(); renderProdutos(); });
+
+const produtosIndicadorSel = document.getElementById('produtos-indicador-select');
+produtosIndicadorSel.innerHTML = PRODUTO_INDICADORES.map(m=>`<option value="${m.id}">${esc(m.label)}</option>`).join('');
+produtosIndicadorSel.addEventListener('change', renderProdutoEvolucao);
+
+const produtosProdutoSel = document.getElementById('produtos-produto-select');
+produtosProdutoSel.addEventListener('change', renderProdutoEvolucao);
+
+function populateProdutoSelect(){
+  const storeId = storeSelectProdutos.value;
+  const st = TOP20[storeId];
+  const prevValue = produtosProdutoSel.value;
+  if(!st){ produtosProdutoSel.innerHTML = ''; return; }
+  const months = discoverTop20Months(storeId);
+  const lastMonth = months[months.length-1];
+  const keys = Object.keys(st.byProduct);
+  keys.sort((a,b)=>{
+    const ra = (st.byProduct[a].monthly[lastMonth]||{}).rank ?? 999;
+    const rb = (st.byProduct[b].monthly[lastMonth]||{}).rank ?? 999;
+    if(ra!==rb) return ra-rb;
+    return st.byProduct[a].name.localeCompare(st.byProduct[b].name);
+  });
+  produtosProdutoSel.innerHTML = keys.map(k=>`<option value="${esc(k)}">${esc(st.byProduct[k].name)}</option>`).join('');
+  if(prevValue && keys.includes(prevValue)) produtosProdutoSel.value = prevValue;
+}
+
+function buildProdutosHighlights(storeId){
+  const months = discoverTop20Months(storeId);
+  const out = [];
+  if(months.length<2){
+    out.push(insightHtml('info','Ainda não há dois meses de dados de produtos pra comparar.'));
+    return out.join('');
+  }
+  const prevM = months[months.length-2], curM = months[months.length-1];
+  const st = TOP20[storeId];
+  const prevList = st.byMonth[prevM] || [];
+  const curList = st.byMonth[curM] || [];
+  const prevKeys = new Set(prevList.map(p=>p.key));
+  const curKeys = new Set(curList.map(p=>p.key));
+  const deltas = curList.map(c=>{
+    const p = prevList.find(x=>x.key===c.key);
+    if(!p || !p.qty) return null;
+    const d = pctChange(p.qty, c.qty);
+    return (d==null||!isFinite(d)) ? null : {name:c.name, d};
+  }).filter(Boolean);
+  deltas.sort((a,b)=>b.d-a.d);
+  if(deltas.length){
+    const best = deltas[0], worst = deltas[deltas.length-1];
+    if(best.d>=10) out.push(insightHtml('positive', `${esc(best.name)} cresceu ${formatNumberPtBR(best.d,1)}% em quantidade vendida de ${formatMonthShort(prevM)} para ${formatMonthShort(curM)}.`));
+    if(worst.d<=-10 && worst.name!==best.name) out.push(insightHtml('alert', `${esc(worst.name)} caiu ${formatNumberPtBR(Math.abs(worst.d),1)}% em quantidade vendida de ${formatMonthShort(prevM)} para ${formatMonthShort(curM)}.`));
+  }
+  const novos = curList.filter(c=>!prevKeys.has(c.key)).sort((a,b)=>a.rank-b.rank);
+  if(novos.length){
+    out.push(insightHtml('positive', `${novos.length>1?'Novidades no':'Novidade no'} Top 20 de ${formatMonthShort(curM)}: ${novos.slice(0,3).map(p=>esc(p.name)).join(', ')}${novos.length>3?'…':''}.`));
+  }
+  const saidas = prevList.filter(p=>!curKeys.has(p.key)).sort((a,b)=>a.rank-b.rank);
+  if(saidas.length){
+    out.push(insightHtml('alert', `Saíram do Top 20 em ${formatMonthShort(curM)}: ${saidas.slice(0,3).map(p=>esc(p.name)).join(', ')}${saidas.length>3?'…':''}.`));
+  }
+  if(!out.length) out.push(insightHtml('info', 'Sem mudanças relevantes no ranking de produtos no último mês.'));
+  return out.join('');
+}
+
+function renderProdutosRanking(storeId){
+  const months = discoverTop20Months(storeId);
+  const lastMonth = months[months.length-1];
+  const st = TOP20[storeId];
+  const list = (st && st.byMonth[lastMonth]) ? st.byMonth[lastMonth].slice().sort((a,b)=>a.rank-b.rank) : [];
+  document.getElementById('produtos-rank-sub').textContent = list.length ? `Top 10 por quantidade vendida em ${formatMonthShort(lastMonth)}.` : 'Sem dados de produtos ainda.';
+  if(!list.length){
+    document.getElementById('produtos-rank-chart').innerHTML = '';
+    document.getElementById('produtos-rank-table-sub').textContent = '';
+    document.getElementById('produtos-rank-table').innerHTML = '<tbody><tr><td class="empty-state">Sem dados de produtos ainda.</td></tr></tbody>';
+    return;
+  }
+  const top10 = list.slice(0,10);
+  svgBarChart(document.getElementById('produtos-rank-chart'), {
+    labels: top10.map(p=>p.name.length>16 ? p.name.slice(0,15)+'…' : p.name),
+    values: top10.map(p=>p.qty||0),
+    colors: top10.map(()=>scopeColor(storeId)),
+    fmtKind: 'int'
+  });
+  document.getElementById('produtos-rank-table-sub').textContent = list.length ? `Ranking completo em ${formatMonthShort(lastMonth)}.` : '';
+  const rows = list.map(p=>`<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${fmt(p.qty,'int')}</td><td>${fmt(p.revenue,'money')}</td><td>${fmt(p.precoMedio,'money')}</td><td>${fmt(p.pctMix,'pct')}</td></tr>`).join('');
+  document.getElementById('produtos-rank-table').innerHTML = `<thead><tr><th>#</th><th>Produto</th><th>Qtd.</th><th>Faturamento</th><th>Preço médio</th><th>% mix</th></tr></thead><tbody>${rows || '<tr><td class="empty-state" colspan="6">Sem dados.</td></tr>'}</tbody>`;
+}
+
+function buildProdutoInsights(months, prod){
+  const out = [];
+  if(!prod){ out.push(insightHtml('info','Selecione um produto.')); return out.join(''); }
+  const present = months.filter(m=>prod.monthly[m]);
+  if(!present.length){ out.push(insightHtml('info','Sem dados para esse produto.')); return out.join(''); }
+  const firstM = present[0], lastM = present[present.length-1];
+  if(firstM !== months[0]){
+    out.push(insightHtml('info', `Entrou no Top 20 em ${formatMonthShort(firstM)}.`));
+  }
+  if(lastM !== months[months.length-1]){
+    out.push(insightHtml('alert', `Não aparece no Top 20 desde ${formatMonthShort(lastM)}.`));
+  } else if(present.length>=2){
+    const prevM = present[present.length-2];
+    const d = pctChange(prod.monthly[prevM].qty, prod.monthly[lastM].qty);
+    if(d!=null && isFinite(d)){
+      if(d>=10) out.push(insightHtml('positive', `Quantidade vendida cresceu ${formatNumberPtBR(d,1)}% de ${formatMonthShort(prevM)} para ${formatMonthShort(lastM)}.`));
+      else if(d<=-10) out.push(insightHtml('alert', `Quantidade vendida caiu ${formatNumberPtBR(Math.abs(d),1)}% de ${formatMonthShort(prevM)} para ${formatMonthShort(lastM)}.`));
+    }
+  }
+  if(present.length>=2 && firstM!==lastM){
+    const dTotal = pctChange(prod.monthly[firstM].qty, prod.monthly[lastM].qty);
+    if(dTotal!=null && isFinite(dTotal)){
+      out.push(insightHtml(dTotal>=0?'positive':'alert', `Desde ${formatMonthShort(firstM)}, a quantidade vendida ${dTotal>=0?'cresceu':'caiu'} ${formatNumberPtBR(Math.abs(dTotal),1)}% até ${formatMonthShort(lastM)}.`));
+    }
+  }
+  if(!out.length) out.push(insightHtml('info','Sem variações relevantes.'));
+  return out.join('');
+}
+
+function renderProdutoEvolucao(){
+  const storeId = storeSelectProdutos.value;
+  const key = produtosProdutoSel.value;
+  const months = discoverTop20Months(storeId);
+  if(!months.length){
+    document.getElementById('produtos-produto-insights').innerHTML = '';
+    document.getElementById('produtos-evolucao-sub').textContent = 'Sem dados de produtos ainda.';
+    document.getElementById('produtos-evolucao-chart').innerHTML = '';
+    document.getElementById('produtos-detalhe-table').innerHTML = '';
+    return;
+  }
+  const st = TOP20[storeId];
+  const prod = (st && key) ? st.byProduct[key] : null;
+  document.getElementById('produtos-produto-insights').innerHTML = prod ? buildProdutoInsights(months, prod) : '';
+  const ind = produtoIndicadorInfo(produtosIndicadorSel.value) || PRODUTO_INDICADORES[0];
+  const values = months.map(m => (prod && prod.monthly[m]) ? prod.monthly[m][ind.id] : null);
+  document.getElementById('produtos-evolucao-sub').textContent = prod ? `${ind.label} de "${prod.name}" em ${scopeLabel(storeId)}.` : 'Selecione um produto.';
+  svgLineChart(document.getElementById('produtos-evolucao-chart'), {
+    labels: months.map(formatMonthShort),
+    series: [{name: prod ? prod.name : '', color: scopeColor(storeId), values: values.map(v=>v||0)}],
+    fmtKind: ind.fmt
+  });
+  const rows = months.map(m=>{
+    const e = prod ? prod.monthly[m] : null;
+    if(!e) return `<tr><td>${formatMonthShort(m)}</td><td colspan="6" class="empty-state">Fora do Top 20</td></tr>`;
+    return `<tr><td>${formatMonthShort(m)}</td><td>${e.rank}</td><td>${fmt(e.qty,'int')}</td><td>${fmt(e.revenue,'money')}</td><td>${fmt(e.precoMedio,'money')}</td><td>${fmt(e.visitas,'int')}</td><td>${fmt(e.pctMix,'pct')}</td></tr>`;
+  }).join('');
+  document.getElementById('produtos-detalhe-table').innerHTML = `<thead><tr><th>Mês</th><th>#</th><th>Qtd.</th><th>Faturamento</th><th>Preço médio</th><th>Visualizações</th><th>% mix</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+function renderProdutos(){
+  const storeId = storeSelectProdutos.value;
+  document.getElementById('produtos-insights').innerHTML = buildProdutosHighlights(storeId);
+  renderProdutosRanking(storeId);
+  renderProdutoEvolucao();
+}
+populateProdutoSelect();
+
 /* ---------------- Comparativo Ano x Ano (aba própria) ---------------- */
 // A planilha cobre Nov/2025 -> Nov/2026, então só o mês de novembro tem par de mesmo mês em anos
 // diferentes hoje (novembro25 x novembro). Isso é descoberto dinamicamente comparando a chave do
@@ -984,6 +1228,7 @@ function renderAll(){
   try { renderParcial(); } catch(e){ console.error('renderParcial falhou:', e); }
   try { renderAnoAno(); } catch(e){ console.error('renderAnoAno falhou:', e); }
   try { renderInvest(); } catch(e){ console.error('renderInvest falhou:', e); }
+  try { renderProdutos(); } catch(e){ console.error('renderProdutos falhou:', e); }
 }
 renderAll();
 

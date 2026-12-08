@@ -28,6 +28,10 @@
     { id: 'wraps-zonasul', brand: 'Wraps Cumbuca', unit: 'Zona Sul', color: '#E8B573', gid: '1434377032' }
   ];
 
+  // Aba "Top 20 Produtos" (adicionada 08/12/2026): ranking por unidade/mês desde Jul/26 (primeiro
+  // mês com dado de catálogo de itens; Visualizações só passou a ser registrado a partir de Ago/26).
+  const GID_TOP20 = '87162493';
+
   const MONTH_ABBR_PT = { JAN: 'janeiro', FEV: 'fevereiro', MAR: 'marco', ABR: 'abril', MAI: 'maio', JUN: 'junho', JUL: 'julho', AGO: 'agosto', SET: 'setembro', OUT: 'outubro', NOV: 'novembro', DEZ: 'dezembro' };
 
   // "Dez/25" -> dezembro25; "Nov" (sem ano) -> novembro (2026, implícito nesta planilha).
@@ -191,6 +195,74 @@
     });
   }
 
+  // "Cumbuca Saudável Tijuca" -> 'saudavel-tijuca' (mesmos ids de UNITS). Zona Sul é testado antes
+  // de Tijuca porque "Tijuca" nunca aparece sozinho nesta coluna (sempre "<marca> <unidade>").
+  function storeIdFromUnitLabel(label) {
+    const s = (label || '').trim();
+    let brandKey = null;
+    if (/Saud[aá]vel/i.test(s)) brandKey = 'saudavel';
+    else if (/Brasileira/i.test(s)) brandKey = 'brasileira';
+    else if (/Wraps/i.test(s)) brandKey = 'wraps';
+    if (!brandKey) return null;
+    return brandKey + (/Zona Sul/i.test(s) ? '-zonasul' : '-tijuca');
+  }
+
+  // Normaliza o nome do produto pra agrupar variações de grafia/temporada do mesmo item entre
+  // meses (ver nota da aba: "Cláudia"/"Claudia", "Frango Elegante"/"Frango Elegante (Novidade)").
+  // Só remove a marcação "(Novidade)" — outros parênteses (ex. "Classiquinha de Frango (Salada
+  // Caesar)") fazem parte do nome do prato e não devem ser tirados.
+  function normalizeProductKey(name) {
+    return (name || '')
+      .normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/\s*\(novidade\)\s*/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  // Lê a aba "Top 20 Produtos" inteira (uma tabela só, sem blocos) -> { [storeId]: { byMonth:
+  // {mes:[item,...]}, byProduct: {chave:{name, monthly:{mes:item}}} } }. Pula as 3 linhas de
+  // título/nota antes do cabeçalho "Unidade,Mês,#,...".
+  function parseTop20(rows) {
+    const out = {};
+    let headerSeen = false;
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r] || [];
+      const first = (row[0] || '').trim();
+      if (!headerSeen) {
+        if (/^Unidade$/i.test(first)) headerSeen = true;
+        continue;
+      }
+      if (!first) continue;
+      const storeId = storeIdFromUnitLabel(first);
+      if (!storeId) continue;
+      const monthKey = monthKeyFromLabel(row[1]);
+      if (!monthKey) continue;
+      const name = (row[3] || '').trim();
+      if (!name) continue;
+      const entry = {
+        rank: parseInt(row[2], 10) || null,
+        name: name,
+        key: normalizeProductKey(name),
+        qty: parseNum(row[4]),
+        revenue: parseNum(row[5]),
+        pedidos: parseNum(row[6]),
+        visitas: parseNum(row[7]),
+        precoMedio: parseNum(row[8]),
+        pctMix: parsePercent(row[9]),
+        pctPromo: parsePercent(row[10])
+      };
+      out[storeId] = out[storeId] || { byMonth: {}, byProduct: {} };
+      const st = out[storeId];
+      st.byMonth[monthKey] = st.byMonth[monthKey] || [];
+      st.byMonth[monthKey].push(entry);
+      st.byProduct[entry.key] = st.byProduct[entry.key] || { name: entry.name, monthly: {} };
+      st.byProduct[entry.key].name = entry.name; // fica com o nome do mês mais recente (linhas em ordem cronológica)
+      st.byProduct[entry.key].monthly[monthKey] = entry;
+    }
+    return out;
+  }
+
   async function loadLive() {
     const unitRows = await Promise.all(UNITS.map(function (u) { return fetchCsvRowsExport(SHEET_ID, u.gid); }));
     const DATA = {};
@@ -200,6 +272,13 @@
     });
     if (!Object.keys(DATA).some(function (id) { return Object.keys(DATA[id].closed).length; })) {
       throw new Error('Nenhuma unidade com mês fechado encontrado nas 6 abas');
+    }
+
+    let TOP20 = {};
+    try {
+      TOP20 = parseTop20(await fetchCsvRowsExport(SHEET_ID, GID_TOP20));
+    } catch (e) {
+      console.warn('[live-sync] Falha ao buscar a aba "Top 20 Produtos", aba de Evolução de Produtos ficará vazia:', e);
     }
 
     const STORES = UNITS.map(function (u) {
@@ -239,7 +318,7 @@
       { id: 'avaliacaoMedia', label: 'Avaliação Média', fmt: 'dec' }
     ];
 
-    return { DATA: DATA, STORES: STORES, METRICS: METRICS, INVEST_METRICS: INVEST_METRICS };
+    return { DATA: DATA, STORES: STORES, METRICS: METRICS, INVEST_METRICS: INVEST_METRICS, TOP20: TOP20 };
   }
 
   function init() {
