@@ -386,7 +386,10 @@ no navegador (Safari/Chrome).</div></noscript>
     <div class="card">
       <div class="grid2">
         <div>
-          <h2>Ranking atual</h2>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <h2 style="margin-bottom:0">Ranking atual</h2>
+            <select id="produtos-rank-month-select" style="margin-bottom:0"></select>
+          </div>
           <p class="sub" id="produtos-rank-sub"></p>
           <div class="chartbox" id="produtos-rank-chart"></div>
         </div>
@@ -991,6 +994,7 @@ function produtoIndicadorInfo(id){ return PRODUTO_INDICADORES.find(m=>m.id===id)
 const storeSelectProdutos = document.getElementById('storeSelectProdutos');
 buildProdutosStoreSelect(storeSelectProdutos);
 storeSelectProdutos.addEventListener('change', ()=>{ populateProdutoSelect(); renderProdutos(); });
+document.getElementById('produtos-rank-month-select').addEventListener('change', ()=>{ renderProdutosRanking(storeSelectProdutos.value); });
 
 const produtosIndicadorSel = document.getElementById('produtos-indicador-select');
 produtosIndicadorSel.innerHTML = PRODUTO_INDICADORES.map(m=>`<option value="${m.id}">${esc(m.label)}</option>`).join('');
@@ -1056,10 +1060,22 @@ function buildProdutosHighlights(storeId){
 
 function renderProdutosRanking(storeId){
   const months = discoverTop20Months(storeId);
-  const lastMonth = months[months.length-1];
+  const monthSel = document.getElementById('produtos-rank-month-select');
+  // initDashboard() roda de novo quando os dados ao vivo chegam (e de novo a cada "Atualizar"),
+  // o que religa os listeners deste <select> sem soltar os antigos — o listener "velho" (preso ao
+  // retrato estático, sem Top 20) ainda dispara junto do novo a cada troca. Só reconstrói as opções
+  // quando este listener de fato tem meses pra mostrar; senão deixa o <select> como está e evita
+  // que a chamada "velha" apague a seleção do usuário antes da chamada "nova" (a de verdade) rodar.
+  if(months.length){
+    const keepMonth = monthSel.value;
+    monthSel.innerHTML = months.slice().reverse().map(m=>
+      `<option value="${m}" ${m===keepMonth?'selected':''}>${formatMonthShort(m)}</option>`
+    ).join('');
+  }
+  const month = monthSel.value;
   const st = top20DataForScope(storeId);
-  const list = (st && st.byMonth[lastMonth]) ? st.byMonth[lastMonth].slice().sort((a,b)=>a.rank-b.rank).slice(0,20) : [];
-  document.getElementById('produtos-rank-sub').textContent = list.length ? `Top 10 por quantidade vendida em ${formatMonthShort(lastMonth)}.` : 'Sem dados de produtos ainda.';
+  const list = (st && month && st.byMonth[month]) ? st.byMonth[month].slice().sort((a,b)=>a.rank-b.rank).slice(0,20) : [];
+  document.getElementById('produtos-rank-sub').textContent = list.length ? `Top 10 por quantidade vendida em ${formatMonthShort(month)}.` : 'Sem dados de produtos ainda.';
   if(!list.length){
     document.getElementById('produtos-rank-chart').innerHTML = '';
     document.getElementById('produtos-rank-table-sub').textContent = '';
@@ -1073,7 +1089,7 @@ function renderProdutosRanking(storeId){
     colors: top10.map(()=>produtosScopeColor(storeId)),
     fmtKind: 'int'
   });
-  document.getElementById('produtos-rank-table-sub').textContent = list.length ? `Ranking completo em ${formatMonthShort(lastMonth)}.` : '';
+  document.getElementById('produtos-rank-table-sub').textContent = list.length ? `Ranking completo em ${formatMonthShort(month)}.` : '';
   const rows = list.map(p=>`<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${fmt(p.qty,'int')}</td><td>${fmt(p.revenue,'money')}</td><td>${fmt(p.precoMedio,'money')}</td><td>${fmt(p.pctMix,'pct')}</td></tr>`).join('');
   document.getElementById('produtos-rank-table').innerHTML = `<thead><tr><th>#</th><th>Produto</th><th>Qtd.</th><th>Faturamento</th><th>Preço médio</th><th>% mix</th></tr></thead><tbody>${rows || '<tr><td class="empty-state" colspan="6">Sem dados.</td></tr>'}</tbody>`;
 }
