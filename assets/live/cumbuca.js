@@ -223,9 +223,19 @@
       .trim();
     return PRODUCT_KEY_ALIASES[k] || k;
   }
-  // Grafias do mesmo prato que não seguem o padrão acima (erro de digitação no catálogo, não
-  // marcação de novidade/lançamento/pontuação) — mapeadas uma a uma conforme identificadas.
-  const PRODUCT_KEY_ALIASES = { 'estrogonoffe sarado': 'estrogonofe sarado' };
+  // Grafias do mesmo prato que não seguem o padrão acima (erro de digitação, nome de cardápio
+  // diferente pro mesmo item, ou variação de tamanho/rótulo que no catálogo é o mesmo produto) —
+  // mapeadas uma a uma conforme identificadas (confirmado com o cliente).
+  const PRODUCT_KEY_ALIASES = {
+    'estrogonoffe sarado': 'estrogonofe sarado',
+    'classiquinha': 'classiquinha de frango',
+    'classiquinha de frango (salada caesar)': 'classiquinha de frango',
+    'wrap capresito - solidario | instituto da crianca': 'wrap capresito',
+    'refrigerante coca cola s/acucar lt 350ml': 'coca cola zero',
+    'coca cola zero lata 350ml': 'coca cola zero',
+    'refrigerante coca cola zero lata': 'coca cola zero',
+    'refrigerante coca cola zero lata 310ml': 'coca cola zero'
+  };
   // "Nome limpo" = não termina em "!"/"." solto (ex.: "Wrap Divino." vindo de uma linha com erro de
   // digitação na planilha) — usado só pra escolher qual grafia exibir quando duas linhas viram o
   // mesmo produto; "(Novidade)"/"(Lançamento)" no final contam como limpo (renomeação de verdade).
