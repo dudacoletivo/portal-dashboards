@@ -643,6 +643,26 @@ function svgBarChart(el, {labels, values, colors, fmtKind}){
   });
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${gridSvg}${bars}${labelsSvg}</svg>`;
 }
+// Versão compacta do svgBarChart, sem eixo/grade, pra dado de apoio (ex.: cancelamentos ao lado da
+// métrica principal do produto) — o svgBarChart "cheio" ao lado de outro gráfico "cheio" deixava a
+// aba poluída/comprida pra uma informação secundária.
+function svgSparkBarChart(el, {labels, values, color, fmtKind}){
+  const W=640,H=110, padL=6,padR=6,padT=24,padB=20;
+  const innerW=W-padL-padR, innerH=H-padT-padB;
+  const maxV = Math.max(...values, 0.0001);
+  const barGap = innerW/values.length;
+  const barW = Math.min(44, barGap*0.5);
+  let bars='', labelsSvg='';
+  values.forEach((v,i)=>{
+    const x = padL + barGap*i + (barGap-barW)/2;
+    const h = Math.max(innerH * (v/maxV), v>0 ? 3 : 0);
+    const y = padT + innerH - h;
+    bars += `<rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="4" fill="${color}"/>`;
+    bars += `<text x="${x+barW/2}" y="${y-6}" font-size="11" font-weight="700" text-anchor="middle" fill="#20201D" ${CHART_FONT}>${fmt(v,fmtKind).replace('R$ ','')}</text>`;
+    labelsSvg += `<text x="${x+barW/2}" y="${H-6}" font-size="9.5" text-anchor="middle" fill="#8b857e" ${CHART_FONT}>${esc(labels[i])}</text>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${bars}${labelsSvg}</svg>`;
+}
 function ensureChartTooltip(){
   let tip = document.getElementById('cumbuca-chart-tooltip');
   if(!tip){
@@ -1314,10 +1334,10 @@ function renderProdutoEvolucao(){
     if(cancelVals.every(v=>!v)){
       cancelChartEl.innerHTML = '<p class="empty-state">Sem cancelamentos registrados para esse produto no período.</p>';
     } else {
-      svgBarChart(cancelChartEl, {
+      svgSparkBarChart(cancelChartEl, {
         labels: months.map(formatMonthShort),
         values: cancelVals,
-        colors: months.map(()=>'#b23b2e'),
+        color: '#b23b2e',
         fmtKind: 'int'
       });
     }
