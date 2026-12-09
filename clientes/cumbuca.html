@@ -110,6 +110,19 @@
     font-size:.78rem;cursor:pointer;color:var(--ink-soft);white-space:nowrap;}
   .seg button.on{background:var(--purple);color:#fff;}
 
+  .btn-leitura{display:flex;align-items:center;gap:7px;font-family:inherit;font-size:.82rem;
+    font-weight:700;padding:9px 16px;border-radius:999px;border:1px solid var(--line);
+    background:#fff;color:var(--purple);cursor:pointer;height:fit-content;}
+  .btn-leitura:hover{background:#FBFAF7;}
+  .leitura-overlay{display:none;position:fixed;inset:0;background:rgba(32,32,29,.45);
+    align-items:flex-start;justify-content:center;padding:90px 24px 24px;z-index:500;}
+  .leitura-overlay.open{display:flex;}
+  .leitura-popup{background:#fff;border-radius:16px;max-width:640px;width:100%;max-height:75vh;
+    overflow-y:auto;padding:24px 26px;box-shadow:0 24px 60px rgba(32,32,29,.3);}
+  .leitura-close{border:none;background:var(--bg);border-radius:999px;width:32px;height:32px;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;color:var(--ink-soft);}
+  .leitura-close:hover{background:var(--line);}
+
   .kpirow{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:6px;}
   .kpi{border:1.5px solid var(--line);border-radius:var(--radius-sm);padding:14px 16px;background:#FBFAF7;
     position:relative;overflow:hidden;}
@@ -132,7 +145,7 @@
   .grid2{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;}
   @media (max-width:900px){.grid2{grid-template-columns:1fr;}}
   .chartbox{width:100%;overflow:visible;}
-  .chartbox svg{width:100%;height:auto;display:block;font-family:'Manrope',sans-serif;}
+  .chartbox svg{width:100%;height:auto;max-height:300px;display:block;margin:0 auto;font-family:'Manrope',sans-serif;}
 
   table{width:100%;border-collapse:collapse;font-size:.85rem;}
   thead th{text-align:left;font-size:.68rem;text-transform:uppercase;letter-spacing:.4px;
@@ -356,17 +369,30 @@ no navegador (Safari/Chrome).</div></noscript>
     <div class="card">
       <h2>Evolução de Produtos</h2>
       <p class="sub">Catálogo de itens vendidos no iFood, desde Jul/26 — primeiro mês com esse dado. Visualizações não foram registradas em Jul/26. Rede Toda e "as duas lojas" de uma marca juntam o Top 20 de cada unidade — um produto que não entrava no Top 20 de nenhuma loja sozinha não aparece aqui.</p>
-      <div class="filterbar">
+      <div class="filterbar" style="align-items:flex-end;">
         <div class="filtergroup">
           <label class="title">Loja</label>
           <select id="storeSelectProdutos"></select>
         </div>
+        <button type="button" id="produtos-leitura-btn" class="btn-leitura">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="11" x2="12" y2="16.5"></line><circle cx="12" cy="7.5" r="0.6" fill="currentColor" stroke="none"></circle></svg>
+          Leitura automática
+        </button>
       </div>
     </div>
-    <div class="card">
-      <h2>Leitura automática</h2>
-      <p class="sub">Destaques comparando os dois meses mais recentes disponíveis no ranking.</p>
-      <div class="insights" id="produtos-insights"></div>
+    <div class="leitura-overlay" id="produtos-leitura-overlay">
+      <div class="leitura-popup">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0;">Leitura automática</h2>
+            <p class="sub" style="margin:4px 0 0;">Destaques comparando os dois meses mais recentes disponíveis no ranking.</p>
+          </div>
+          <button type="button" id="produtos-leitura-close" aria-label="Fechar" class="leitura-close">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
+          </button>
+        </div>
+        <div class="insights" id="produtos-insights"></div>
+      </div>
     </div>
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -377,15 +403,18 @@ no navegador (Safari/Chrome).</div></noscript>
         </div>
       </div>
       <p class="sub" id="produtos-evolucao-sub"></p>
-      <div class="insights" id="produtos-produto-insights" style="margin-bottom:14px;"></div>
-      <div class="grid2">
-        <div class="chartbox" id="produtos-evolucao-chart"></div>
-        <div class="table-scroll table-capped"><table id="produtos-detalhe-table"></table></div>
+      <div id="produtos-produto-insight-top" style="margin-bottom:8px;"></div>
+      <details id="produtos-insights-more-wrap" style="margin-bottom:14px;">
+        <summary id="produtos-insights-more-summary" style="cursor:pointer;font-size:.8rem;font-weight:700;color:var(--ink-soft);"></summary>
+        <div class="insights" id="produtos-produto-insights-more" style="margin-top:8px;"></div>
+      </details>
+      <div class="kpirow" id="produtos-produto-kpis" style="margin-bottom:16px;"></div>
+      <div class="chartbox" id="produtos-evolucao-chart"></div>
+      <div style="margin-top:16px;">
+        <p class="sub" id="produtos-pedidos-chart-sub" style="margin-bottom:6px;"></p>
+        <div class="chartbox" id="produtos-pedidos-chart"></div>
       </div>
-      <div style="margin-top:14px;">
-        <p class="sub" id="produtos-cancel-chart-sub" style="margin-bottom:6px;"></p>
-        <div class="chartbox" id="produtos-cancel-chart"></div>
-      </div>
+      <div class="table-scroll table-capped" style="margin-top:16px;"><table id="produtos-detalhe-table"></table></div>
     </div>
     <div class="card">
       <div class="grid2">
@@ -643,26 +672,6 @@ function svgBarChart(el, {labels, values, colors, fmtKind}){
   });
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${gridSvg}${bars}${labelsSvg}</svg>`;
 }
-// Versão compacta do svgBarChart, sem eixo/grade, pra dado de apoio (ex.: cancelamentos ao lado da
-// métrica principal do produto) — o svgBarChart "cheio" ao lado de outro gráfico "cheio" deixava a
-// aba poluída/comprida pra uma informação secundária.
-function svgSparkBarChart(el, {labels, values, color, fmtKind}){
-  const W=640,H=110, padL=6,padR=6,padT=24,padB=20;
-  const innerW=W-padL-padR, innerH=H-padT-padB;
-  const maxV = Math.max(...values, 0.0001);
-  const barGap = innerW/values.length;
-  const barW = Math.min(44, barGap*0.5);
-  let bars='', labelsSvg='';
-  values.forEach((v,i)=>{
-    const x = padL + barGap*i + (barGap-barW)/2;
-    const h = Math.max(innerH * (v/maxV), v>0 ? 3 : 0);
-    const y = padT + innerH - h;
-    bars += `<rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="4" fill="${color}"/>`;
-    bars += `<text x="${x+barW/2}" y="${y-6}" font-size="11" font-weight="700" text-anchor="middle" fill="#20201D" ${CHART_FONT}>${fmt(v,fmtKind).replace('R$ ','')}</text>`;
-    labelsSvg += `<text x="${x+barW/2}" y="${H-6}" font-size="9.5" text-anchor="middle" fill="#8b857e" ${CHART_FONT}>${esc(labels[i])}</text>`;
-  });
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${bars}${labelsSvg}</svg>`;
-}
 function ensureChartTooltip(){
   let tip = document.getElementById('cumbuca-chart-tooltip');
   if(!tip){
@@ -717,6 +726,64 @@ function svgLineChart(el, {labels, series, fmtKind}){
   el.innerHTML = `${series.length>1?`<div style="margin-bottom:6px">${legend}</div>`:''}<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${grid}${lines}${dots}${hitDots}${axisLabels}</svg>`;
   const tip = ensureChartTooltip();
   el.querySelectorAll('circle[data-tip]').forEach(c=>{
+    c.addEventListener('mouseenter', ()=>{ tip.textContent = c.dataset.tip; tip.style.display = 'block'; });
+    c.addEventListener('mousemove', e=>{ tip.style.left = (e.clientX+14)+'px'; tip.style.top = (e.clientY+14)+'px'; });
+    c.addEventListener('mouseleave', ()=>{ tip.style.display = 'none'; });
+  });
+}
+
+// Combo barras+linha com dois eixos (esquerda = barras, direita = linha) — usado pra comparar
+// Pedidos Totais (barras) com a Participação do produto nos pedidos (linha) no MESMO gráfico, em vez
+// de dois gráficos de linha separados que obrigam o olho a ficar pulando de um pro outro.
+function svgComboBarLineChart(el, {labels, barValues, barColor, barFmtKind, barName, lineValues, lineColor, lineFmtKind, lineName}){
+  const W=640,H=250, padL=54,padR=50,padT=18,padB=36;
+  const innerW=W-padL-padR, innerH=H-padT-padB;
+  const barMax = Math.max(...barValues, 0.0001) * 1.15;
+  const lineDataMax = Math.max(...lineValues, 0.0001), lineDataMin = Math.min(...lineValues, 0.0001);
+  const lineSpan = (lineDataMax-lineDataMin) || lineDataMax || 1;
+  const lineMax = lineDataMax + lineSpan*0.15;
+  let lineMin = lineDataMin - lineSpan*0.15;
+  if(lineDataMin>=0 && lineMin<0) lineMin = 0;
+  // Posição por "slot" (categoria), não ponto-a-ponto na borda do eixo como no svgLineChart — a
+  // barra precisa de espaço dos dois lados do centro, senão a primeira/última estoura a margem
+  // onde ficam os números do eixo.
+  const slotW = innerW/labels.length;
+  const xFor = i => padL + slotW*(i+0.5);
+  const yForBar = v => padT + innerH - innerH*(v/barMax);
+  const yForLine = v => padT + innerH - innerH*((v-lineMin)/((lineMax-lineMin)||1));
+  let grid='', axisLabels='';
+  const steps=4;
+  for(let i=0;i<=steps;i++){
+    const y = padT + innerH - (innerH*i/steps);
+    grid += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#E6E1D8" stroke-width="1"/>`;
+    grid += `<text x="${padL-8}" y="${y+4}" font-size="10" fill="#8b857e" text-anchor="end" ${CHART_FONT}>${fmt(barMax*i/steps,barFmtKind).replace('R$ ','')}</text>`;
+    grid += `<text x="${W-padR+8}" y="${y+4}" font-size="10" fill="#8b857e" text-anchor="start" ${CHART_FONT}>${fmt(lineMin+(lineMax-lineMin)*i/steps,lineFmtKind).replace('R$ ','')}</text>`;
+  }
+  labels.forEach((l,i)=>{
+    axisLabels += `<text x="${xFor(i)}" y="${H-10}" font-size="10" text-anchor="middle" fill="#5c5a55" ${CHART_FONT}>${esc(l)}</text>`;
+  });
+  const barW = Math.min(44, slotW*0.5);
+  let bars='', barHits='';
+  barValues.forEach((v,i)=>{
+    const x = xFor(i) - barW/2;
+    const y = yForBar(v);
+    bars += `<rect x="${x}" y="${y}" width="${barW}" height="${padT+innerH-y}" rx="4" fill="${barColor}" opacity="0.78"/>`;
+    const tipText = `${esc(barName)}: ${esc(fmt(v,barFmtKind))} (${esc(labels[i])})`;
+    barHits += `<rect x="${x}" y="${y}" width="${barW}" height="${padT+innerH-y}" fill="transparent" style="cursor:pointer" data-tip="${tipText}"/>`;
+  });
+  let pts = lineValues.map((v,i)=>`${xFor(i)},${yForLine(v)}`).join(' ');
+  let lineHits = '';
+  lineValues.forEach((v,i)=>{
+    const tipText = `${esc(lineName)}: ${esc(fmt(v,lineFmtKind))} (${esc(labels[i])})`;
+    lineHits += `<circle cx="${xFor(i)}" cy="${yForLine(v)}" r="10" fill="transparent" style="cursor:pointer" data-tip="${tipText}"/>`;
+  });
+  const line = `<polyline points="${pts}" fill="none" stroke="${lineColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>`;
+  const dots = lineValues.map((v,i)=>`<circle cx="${xFor(i)}" cy="${yForLine(v)}" r="3.5" fill="${lineColor}" opacity="0.8"/>`).join('');
+  const legend = `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px;font-size:11.5px;color:#5c5a55"><span style="width:9px;height:9px;border-radius:2px;background:${barColor};opacity:0.78;display:inline-block"></span>${esc(barName)}</span>
+    <span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#5c5a55"><span style="width:9px;height:9px;border-radius:50%;background:${lineColor};opacity:0.8;display:inline-block"></span>${esc(lineName)}</span>`;
+  el.innerHTML = `<div style="margin-bottom:6px">${legend}</div><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${grid}${bars}${line}${dots}${barHits}${lineHits}${axisLabels}</svg>`;
+  const tip = ensureChartTooltip();
+  el.querySelectorAll('[data-tip]').forEach(c=>{
     c.addEventListener('mouseenter', ()=>{ tip.textContent = c.dataset.tip; tip.style.display = 'block'; });
     c.addEventListener('mousemove', e=>{ tip.style.left = (e.clientX+14)+'px'; tip.style.top = (e.clientY+14)+'px'; });
     c.addEventListener('mouseleave', ()=>{ tip.style.display = 'none'; });
@@ -1020,6 +1087,18 @@ function discoverTop20Months(scopeId){
   return st ? sortMonths(Object.keys(st.byMonth)) : [];
 }
 function formatMonthShort(m){ return (MONTH_LABEL[m]||m).slice(0,3)+'/26'; }
+// Pedidos totais da loja/corte naquele mês (soma "vendas" do Mês Fechado das lojas do escopo) —
+// é o "denominador" pra calcular a incidência do produto (Pedidos com o item ÷ Pedidos Totais),
+// não vem do Top 20, por isso lê direto de DATA (mesma fonte da aba Mês Fechado).
+function pedidosTotaisForScope(scopeId, month){
+  const ids = produtosUnitIdsForScope(scopeId);
+  let total = null;
+  ids.forEach(id=>{
+    const c = DATA[id] && DATA[id].closed[month];
+    if(c && c.vendas!=null) total = (total||0) + c.vendas;
+  });
+  return total;
+}
 
 // --- Cancelamentos (dado estático, ver assets/live/cumbuca-cancelamentos.js) ---
 // Vem de PDFs mensais de operação, não da planilha ao vivo, e é um ranking da rede toda — os PDFs só
@@ -1238,29 +1317,44 @@ function renderProdutosRanking(storeId){
   document.getElementById('produtos-rank-table').innerHTML = `<thead><tr><th>#</th><th>Produto</th><th>Qtd.</th><th>Faturamento</th><th>Preço médio</th><th>% mix</th></tr></thead><tbody>${rows || '<tr><td class="empty-state" colspan="6">Sem dados.</td></tr>'}</tbody>`;
 }
 
-function buildProdutoInsights(months, prod){
-  const out = [];
-  if(!prod){ out.push(insightHtml('info','Selecione um produto.')); return out.join(''); }
+// Incidência = % dos pedidos totais da loja/corte que incluíram esse produto (Pedidos com o item
+// ÷ Pedidos Totais), mês a mês — vira tanto o destaque principal quanto o gráfico "Participação do
+// produto", por isso fica isolado aqui em vez de embutido em buildProdutoInsights.
+function productIncidenciaRows(months, prod, storeId){
+  if(!prod) return [];
+  return months.map(m=>{
+    const ped = prod.monthly[m] ? prod.monthly[m].pedidos : null;
+    const totalPed = pedidosTotaisForScope(storeId, m);
+    return (ped!=null && totalPed) ? {m, pct: ped/totalPed*100} : null;
+  }).filter(Boolean);
+}
+// Retorna {top, rest}: um único destaque principal (a incidência, que é o mais acionável — compara
+// com a média do período) pra ficar visível direto, e o resto dos destaques atrás de um "ver mais"
+// (entrada/saída do Top 20, variação de quantidade, cruzamento com cancelamentos).
+function buildProdutoInsights(months, prod, storeId, incRows){
+  const rest = [];
+  let top = null;
+  if(!prod) return {top: insightHtml('info','Selecione um produto.'), rest};
   const present = months.filter(m=>prod.monthly[m]);
-  if(!present.length){ out.push(insightHtml('info','Sem dados para esse produto.')); return out.join(''); }
+  if(!present.length) return {top: insightHtml('info','Sem dados para esse produto.'), rest};
   const firstM = present[0], lastM = present[present.length-1];
   if(firstM !== months[0]){
-    out.push(insightHtml('info', `Entrou no Top 20 em ${formatMonthShort(firstM)}.`));
+    rest.push(insightHtml('info', `Entrou no Top 20 em ${formatMonthShort(firstM)}.`));
   }
   if(lastM !== months[months.length-1]){
-    out.push(insightHtml('alert', `Não aparece no Top 20 desde ${formatMonthShort(lastM)}.`));
+    rest.push(insightHtml('alert', `Não aparece no Top 20 desde ${formatMonthShort(lastM)}.`));
   } else if(present.length>=2){
     const prevM = present[present.length-2];
     const d = pctChange(prod.monthly[prevM].qty, prod.monthly[lastM].qty);
     if(d!=null && isFinite(d)){
-      if(d>=10) out.push(insightHtml('positive', `Quantidade vendida cresceu ${formatNumberPtBR(d,1)}% de ${formatMonthShort(prevM)} para ${formatMonthShort(lastM)}.`));
-      else if(d<=-10) out.push(insightHtml('alert', `Quantidade vendida caiu ${formatNumberPtBR(Math.abs(d),1)}% de ${formatMonthShort(prevM)} para ${formatMonthShort(lastM)}.`));
+      if(d>=10) rest.push(insightHtml('positive', `Quantidade vendida cresceu ${formatNumberPtBR(d,1)}% de ${formatMonthShort(prevM)} para ${formatMonthShort(lastM)}.`));
+      else if(d<=-10) rest.push(insightHtml('alert', `Quantidade vendida caiu ${formatNumberPtBR(Math.abs(d),1)}% de ${formatMonthShort(prevM)} para ${formatMonthShort(lastM)}.`));
     }
   }
   if(present.length>=2 && firstM!==lastM){
     const dTotal = pctChange(prod.monthly[firstM].qty, prod.monthly[lastM].qty);
     if(dTotal!=null && isFinite(dTotal)){
-      out.push(insightHtml(dTotal>=0?'positive':'alert', `Desde ${formatMonthShort(firstM)}, a quantidade vendida ${dTotal>=0?'cresceu':'caiu'} ${formatNumberPtBR(Math.abs(dTotal),1)}% até ${formatMonthShort(lastM)}.`));
+      rest.push(insightHtml(dTotal>=0?'positive':'alert', `Desde ${formatMonthShort(firstM)}, a quantidade vendida ${dTotal>=0?'cresceu':'caiu'} ${formatNumberPtBR(Math.abs(dTotal),1)}% até ${formatMonthShort(lastM)}.`));
     }
   }
   // Cancelamentos (dado da rede toda, ver cancelLooseKey) no mês mais recente em que houve dado
@@ -1278,17 +1372,27 @@ function buildProdutoInsights(months, prod){
     if(dQty!=null && isFinite(dQty)){
       if(dQty<=-5){
         msg += ` Nesse mês a quantidade vendida caiu ${formatNumberPtBR(Math.abs(dQty),1)}% — os cancelamentos podem ter contribuído.`;
-        out.push(insightHtml('alert', msg));
+        rest.push(insightHtml('alert', msg));
       } else {
         msg += ` Mesmo assim, a quantidade vendida ${dQty>=0?'cresceu':'caiu'} ${formatNumberPtBR(Math.abs(dQty),1)}% — não parece ter afetado a venda.`;
-        out.push(insightHtml('info', msg));
+        rest.push(insightHtml('info', msg));
       }
     } else {
-      out.push(insightHtml('info', msg));
+      rest.push(insightHtml('info', msg));
     }
   }
-  if(!out.length) out.push(insightHtml('info','Sem variações relevantes.'));
-  return out.join('');
+  if(incRows.length>=2){
+    const media = incRows.reduce((a,r)=>a+r.pct,0)/incRows.length;
+    const last = incRows[incRows.length-1];
+    const diff = last.pct - media;
+    if(Math.abs(diff) >= 0.3){
+      top = insightHtml(diff>=0?'positive':'alert', `Incidência do produto: ${formatNumberPtBR(last.pct,1)}% dos pedidos totais em ${formatMonthShort(last.m)} — ${diff>=0?'acima':'abaixo'} da média do período (${formatNumberPtBR(media,1)}%), ${formatNumberPtBR(Math.abs(diff),1)} p.p. de diferença.`);
+    } else {
+      top = insightHtml('info', `Incidência do produto: ${formatNumberPtBR(last.pct,1)}% dos pedidos totais em ${formatMonthShort(last.m)}, na média do período (${formatNumberPtBR(media,1)}%).`);
+    }
+  }
+  if(!top) top = rest.length ? rest.shift() : insightHtml('info','Sem variações relevantes.');
+  return {top, rest};
 }
 
 function renderProdutoEvolucao(){
@@ -1296,7 +1400,9 @@ function renderProdutoEvolucao(){
   const key = produtosProdutoSel.value;
   const months = discoverTop20Months(storeId);
   if(!months.length){
-    document.getElementById('produtos-produto-insights').innerHTML = '';
+    document.getElementById('produtos-produto-insight-top').innerHTML = '';
+    document.getElementById('produtos-insights-more-wrap').style.display = 'none';
+    document.getElementById('produtos-produto-kpis').innerHTML = '';
     document.getElementById('produtos-evolucao-sub').textContent = 'Sem dados de produtos ainda.';
     document.getElementById('produtos-evolucao-chart').innerHTML = '';
     document.getElementById('produtos-detalhe-table').innerHTML = '';
@@ -1304,15 +1410,48 @@ function renderProdutoEvolucao(){
   }
   const st = top20DataForScope(storeId);
   const prod = (st && key) ? st.byProduct[key] : null;
-  document.getElementById('produtos-produto-insights').innerHTML = prod ? buildProdutoInsights(months, prod) : '';
+  const incRows = productIncidenciaRows(months, prod, storeId);
+  const ins = buildProdutoInsights(months, prod, storeId, incRows);
+  document.getElementById('produtos-produto-insight-top').innerHTML = ins.top;
+  const insMoreWrap = document.getElementById('produtos-insights-more-wrap');
+  if(ins.rest.length){
+    insMoreWrap.style.display = '';
+    document.getElementById('produtos-insights-more-summary').textContent = `+ ver mais ${ins.rest.length} destaque${ins.rest.length>1?'s':''}`;
+    document.getElementById('produtos-produto-insights-more').innerHTML = ins.rest.join('');
+  } else {
+    insMoreWrap.style.display = 'none';
+  }
+  const present = prod ? months.filter(m=>prod.monthly[m]) : [];
+  const lastM = present[present.length-1], prevM = present[present.length-2];
+  const cur = lastM ? prod.monthly[lastM] : null, prev = prevM ? prod.monthly[prevM] : null;
+  document.getElementById('produtos-produto-kpis').innerHTML = cur ? [
+    kpiTile(`Qtd. vendida (${formatMonthShort(lastM)})`, cur.qty, 'int', prev && prev.qty),
+    kpiTile('Faturamento', cur.revenue, 'money', prev && prev.revenue),
+    kpiTile('Preço médio', cur.precoMedio, 'money', prev && prev.precoMedio),
+    kpiTile('Visualizações', cur.visitas, 'int', prev && prev.visitas)
+  ].join('') : '';
   const ind = produtoIndicadorInfo(produtosIndicadorSel.value) || PRODUTO_INDICADORES[0];
   const values = months.map(m => (prod && prod.monthly[m]) ? prod.monthly[m][ind.id] : null);
-  document.getElementById('produtos-evolucao-sub').textContent = prod ? `${ind.label} de "${prod.name}" em ${produtosScopeLabel(storeId)}.` : 'Selecione um produto.';
-  svgLineChart(document.getElementById('produtos-evolucao-chart'), {
-    labels: months.map(formatMonthShort),
-    series: [{name: prod ? prod.name : '', color: produtosScopeColor(storeId), values: values.map(v=>v||0)}],
-    fmtKind: ind.fmt
-  });
+  document.getElementById('produtos-evolucao-sub').textContent = prod ? `${ind.label} de "${prod.name}" em ${produtosScopeLabel(storeId)}, sobreposto aos cancelamentos do produto na rede.` : 'Selecione um produto.';
+  const cancelVals = months.map(m => { const cd = prod ? cancelDataFor(prod.name, m) : null; return cd ? cd.unid : 0; });
+  if(!prod){
+    document.getElementById('produtos-evolucao-chart').innerHTML = '';
+  } else {
+    // Indicador escolhido (barras) sobreposto aos cancelamentos (linha) — em vez de um gráfico de
+    // barras separado do lado, que exigia olhar pra dois lugares pra ligar uma queda de vendas a um
+    // pico de cancelamento no mesmo mês.
+    svgComboBarLineChart(document.getElementById('produtos-evolucao-chart'), {
+      labels: months.map(formatMonthShort),
+      barValues: values.map(v=>v||0),
+      barColor: produtosScopeColor(storeId),
+      barFmtKind: ind.fmt,
+      barName: prod.name,
+      lineValues: cancelVals,
+      lineColor: '#b23b2e',
+      lineFmtKind: 'int',
+      lineName: 'Cancelamentos (rede)'
+    });
+  }
   const rows = months.map(m=>{
     const e = prod ? prod.monthly[m] : null;
     // Cancelamentos são da rede toda (não dá pra filtrar por loja, ver cancelLooseKey acima) —
@@ -1324,24 +1463,31 @@ function renderProdutoEvolucao(){
     return `<tr><td>${formatMonthShort(m)}</td><td>${e.rank}</td><td>${fmt(e.qty,'int')}</td><td>${fmt(e.revenue,'money')}</td><td>${fmt(e.precoMedio,'money')}</td><td>${fmt(e.visitas,'int')}</td><td>${fmt(e.pctMix,'pct')}</td><td>${cancelCell}</td><td>${motivoCell}</td></tr>`;
   }).join('');
   document.getElementById('produtos-detalhe-table').innerHTML = `<thead><tr><th>Mês</th><th>#</th><th>Qtd.</th><th>Faturamento</th><th>Preço médio</th><th>Visualizações</th><th>% mix</th><th>Cancelados (rede)</th><th>Motivo principal</th></tr></thead><tbody>${rows}</tbody>`;
-  const cancelChartEl = document.getElementById('produtos-cancel-chart');
-  const cancelSubEl = document.getElementById('produtos-cancel-chart-sub');
+  // Pedidos Totais (barras) x Participação do produto (linha) no MESMO gráfico — assim dá pra ver
+  // direto se uma queda de participação é por causa do volume geral da loja ou é só do produto.
+  const pedidosChartEl = document.getElementById('produtos-pedidos-chart');
+  const pedidosSubEl = document.getElementById('produtos-pedidos-chart-sub');
   if(!prod){
-    cancelChartEl.innerHTML = '';
-    cancelSubEl.textContent = '';
+    pedidosChartEl.innerHTML = '';
+    pedidosSubEl.textContent = '';
+  } else if(incRows.length<2){
+    pedidosChartEl.innerHTML = '<p class="empty-state">Sem dados suficientes pra calcular a participação.</p>';
+    pedidosSubEl.textContent = `Pedidos totais em ${produtosScopeLabel(storeId)}, por mês.`;
   } else {
-    const cancelVals = months.map(m => { const cd = cancelDataFor(prod.name, m); return cd ? cd.unid : 0; });
-    if(cancelVals.every(v=>!v)){
-      cancelChartEl.innerHTML = '<p class="empty-state">Sem cancelamentos registrados para esse produto no período.</p>';
-    } else {
-      svgSparkBarChart(cancelChartEl, {
-        labels: months.map(formatMonthShort),
-        values: cancelVals,
-        color: '#b23b2e',
-        fmtKind: 'int'
-      });
-    }
-    cancelSubEl.textContent = `Unidades de "${prod.name}" canceladas na rede, por mês.`;
+    const incByMonth = {};
+    incRows.forEach(r=>{ incByMonth[r.m] = r.pct; });
+    svgComboBarLineChart(pedidosChartEl, {
+      labels: months.map(formatMonthShort),
+      barValues: months.map(m => pedidosTotaisForScope(storeId, m) || 0),
+      barColor: '#1c6f8a',
+      barFmtKind: 'int',
+      barName: 'Pedidos totais',
+      lineValues: months.map(m => incByMonth[m] || 0),
+      lineColor: '#7a3b8f',
+      lineFmtKind: 'pct',
+      lineName: 'Participação do produto'
+    });
+    pedidosSubEl.textContent = `Pedidos totais em ${produtosScopeLabel(storeId)} x participação do produto nos pedidos (Pedidos com o item ÷ Pedidos Totais), por mês.`;
   }
 }
 
@@ -1406,6 +1552,21 @@ function renderProdutos(){
   renderCancelMotivos();
 }
 populateProdutoSelect();
+
+// Popup da "Leitura automática" da aba Evolução de Produtos — fica fora do fluxo da página (não
+// polui o topo da aba) e abre ao lado do filtro de Loja.
+(function(){
+  const overlay = document.getElementById('produtos-leitura-overlay');
+  const openBtn = document.getElementById('produtos-leitura-btn');
+  const closeBtn = document.getElementById('produtos-leitura-close');
+  if(!overlay || !openBtn) return;
+  const open = () => overlay.classList.add('open');
+  const close = () => overlay.classList.remove('open');
+  openBtn.addEventListener('click', open);
+  closeBtn.addEventListener('click', close);
+  overlay.addEventListener('click', e => { if(e.target === overlay) close(); });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape') close(); });
+})();
 
 /* ---------------- Comparativo Ano x Ano (aba própria) ---------------- */
 // A planilha cobre Nov/2025 -> Nov/2026, então só o mês de novembro tem par de mesmo mês em anos
