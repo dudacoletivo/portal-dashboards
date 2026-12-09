@@ -207,17 +207,63 @@
     return brandKey + (/Zona Sul/i.test(s) ? '-zonasul' : '-tijuca');
   }
 
-  // Normaliza o nome do produto pra agrupar variações de grafia/temporada do mesmo item entre
-  // meses (ver nota da aba: "Cláudia"/"Claudia", "Frango Elegante"/"Frango Elegante (Novidade)").
-  // Só remove a marcação "(Novidade)" — outros parênteses (ex. "Classiquinha de Frango (Salada
-  // Caesar)") fazem parte do nome do prato e não devem ser tirados.
+  // Normaliza o nome do produto pra agrupar variações de grafia/temporada/pontuação do mesmo item
+  // entre meses e dentro do mesmo mês (ver nota da aba: "Cláudia"/"Claudia", "Frango Elegante"/
+  // "Frango Elegante (Novidade)"). Tira marcações "(Novidade)"/"(Lançamento)", aspas e pontuação
+  // solta no final ("Wrap Divino."/"Wrap Supremo!.") — mas não outros parênteses (ex.
+  // "Classiquinha de Frango (Salada Caesar)"), que fazem parte do nome do prato.
   function normalizeProductKey(name) {
-    return (name || '')
+    let k = (name || '')
       .normalize('NFD').replace(/[̀-ͯ]/g, '')
       .toLowerCase()
-      .replace(/\s*\(novidade\)\s*/g, ' ')
+      .replace(/["']/g, '')
+      .replace(/\s*\((novidade|lancamento)\)\s*/g, ' ')
+      .replace(/[!.]+\s*$/, '')
       .replace(/\s+/g, ' ')
       .trim();
+    return PRODUCT_KEY_ALIASES[k] || k;
+  }
+  // Grafias do mesmo prato que não seguem o padrão acima (erro de digitação no catálogo, não
+  // marcação de novidade/lançamento/pontuação) — mapeadas uma a uma conforme identificadas.
+  const PRODUCT_KEY_ALIASES = { 'estrogonoffe sarado': 'estrogonofe sarado' };
+  // "Nome limpo" = não termina em "!"/"." solto (ex.: "Wrap Divino." vindo de uma linha com erro de
+  // digitação na planilha) — usado só pra escolher qual grafia exibir quando duas linhas viram o
+  // mesmo produto; "(Novidade)"/"(Lançamento)" no final contam como limpo (renomeação de verdade).
+  function isCleanProductName(name) { return !/[!.]\s*$/.test((name || '').trim()); }
+
+  // Junta linhas do Top 20 que caíram na mesma normalizeProductKey dentro do mesmo mês/loja (ex.:
+  // "Estrogonofe Sarado", "Estrogonofe Sarado !" e "Estrogonoffe Sarado" apareciam como 3 itens
+  // separados no ranking, sendo o mesmo prato). Soma qty/faturamento/pedidos/visitas/% mix (% mix
+  // de linhas que são o mesmo item soma corretamente — mesmo denominador) e recalcula preço médio
+  // e rank; sem duplicata, o resultado é idêntico ao original (grupo de 1 linha só).
+  function mergeTop20MonthRows(rows) {
+    const acc = {};
+    rows.forEach(function (item) {
+      const a = acc[item.key] = acc[item.key] || { key: item.key, name: item.name, nameIsClean: false, qty: 0, revenue: 0, pedidos: 0, visitas: 0, visitasKnown: false, pctMix: 0, promoQty: 0 };
+      a.qty += item.qty || 0;
+      a.revenue += item.revenue || 0;
+      a.pedidos += item.pedidos || 0;
+      if (item.visitas != null) { a.visitas += item.visitas; a.visitasKnown = true; }
+      if (item.pctMix != null) a.pctMix += item.pctMix;
+      if (item.pctPromo != null) a.promoQty += (item.pctPromo / 100) * (item.qty || 0);
+      // Fica com o nome da última linha (mesmo critério de antes) — mas só troca por uma linha
+      // "suja" (com "!"/"." solto no final, tipo "Wrap Divino.") se ainda não tiver achado nenhum
+      // nome limpo: senão o nome exibido do item juntado virava a variante com erro de digitação.
+      const clean = isCleanProductName(item.name);
+      if (clean || !a.nameIsClean) { a.name = item.name; a.nameIsClean = clean; }
+    });
+    const merged = Object.keys(acc).map(function (k) {
+      const a = acc[k];
+      return {
+        key: a.key, name: a.name, qty: a.qty, revenue: a.revenue, pedidos: a.pedidos,
+        visitas: a.visitasKnown ? a.visitas : null,
+        precoMedio: a.qty ? a.revenue / a.qty : null,
+        pctMix: a.pctMix || null,
+        pctPromo: a.qty ? (a.promoQty / a.qty * 100) : null
+      };
+    }).sort(function (x, y) { return y.qty - x.qty; });
+    merged.forEach(function (m, i) { m.rank = i + 1; });
+    return merged;
   }
 
   // Lê a aba "Top 20 Produtos" inteira (uma tabela só, sem blocos) -> { [storeId]: { byMonth:
@@ -241,25 +287,39 @@
       const name = (row[3] || '').trim();
       if (!name) continue;
       const entry = {
-        rank: parseInt(row[2], 10) || null,
         name: name,
         key: normalizeProductKey(name),
         qty: parseNum(row[4]),
         revenue: parseNum(row[5]),
         pedidos: parseNum(row[6]),
         visitas: parseNum(row[7]),
-        precoMedio: parseNum(row[8]),
         pctMix: parsePercent(row[9]),
         pctPromo: parsePercent(row[10])
       };
-      out[storeId] = out[storeId] || { byMonth: {}, byProduct: {} };
+      out[storeId] = out[storeId] || { byMonth: {} };
       const st = out[storeId];
       st.byMonth[monthKey] = st.byMonth[monthKey] || [];
       st.byMonth[monthKey].push(entry);
-      st.byProduct[entry.key] = st.byProduct[entry.key] || { name: entry.name, monthly: {} };
-      st.byProduct[entry.key].name = entry.name; // fica com o nome do mês mais recente (linhas em ordem cronológica)
-      st.byProduct[entry.key].monthly[monthKey] = entry;
     }
+    Object.keys(out).forEach(function (storeId) {
+      const st = out[storeId];
+      const byProduct = {};
+      Object.keys(st.byMonth).forEach(function (monthKey) {
+        const merged = mergeTop20MonthRows(st.byMonth[monthKey]);
+        st.byMonth[monthKey] = merged;
+        merged.forEach(function (m) {
+          byProduct[m.key] = byProduct[m.key] || { name: m.name, nameIsClean: false, monthly: {} };
+          // Fica com o nome do mês mais recente (meses em ordem cronológica na planilha) — mas,
+          // como no merge dentro do mês, só deixa um nome "sujo" (com "!"/"." solto no final)
+          // substituir um nome limpo já visto, senão um produto que só apareceu com erro de
+          // digitação num mês mais recente ficava com esse erro como nome exibido.
+          const clean = isCleanProductName(m.name);
+          if (clean || !byProduct[m.key].nameIsClean) { byProduct[m.key].name = m.name; byProduct[m.key].nameIsClean = clean; }
+          byProduct[m.key].monthly[monthKey] = m;
+        });
+      });
+      st.byProduct = byProduct;
+    });
     return out;
   }
 

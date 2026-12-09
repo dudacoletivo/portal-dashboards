@@ -1005,13 +1005,12 @@ function formatMonthShort(m){ return (MONTH_LABEL[m]||m).slice(0,3)+'/26'; }
 // Vem de PDFs mensais de operação, não da planilha ao vivo, e é um ranking da rede toda — os PDFs só
 // trazem o recorte por loja no resumo do mês, não item a item, então não dá pra filtrar por unidade.
 // Os nomes nesses PDFs são a grafia do catálogo "do dia" e às vezes variam do nome já consolidado no
-// Top 20 (ex.: "Estrogonofe Sarado", "Estrogonofe Sarado !", "Estrogonofe Sarado (Lançamento)" são o
-// mesmo prato em dias diferentes). Por isso usa uma chave "soltinha" pra casar os dois lados: mesmo
-// tratamento de acento/caixa do normalizeProductKey do Top 20, tirando parênteses e pontuação solta
-// no final. Isso não junta "Estrogonofe" com "Estrogonoffe" — essa é grafia errada mesmo, tratada
-// como prato "diferente" pelo próprio Top 20 também, então aqui segue o mesmo critério.
+// Top 20 (ex.: "Estrogonofe Sarado", "Estrogonofe Sarado !", "Estrogonofe Sarado (Lançamento)" e
+// "Estrogonoffe Sarado" são o mesmo prato em dias diferentes). Por isso usa uma chave "soltinha" pra
+// casar os dois lados: mesmo tratamento de acento/caixa/pontuação do normalizeProductKey do Top 20
+// (assets/live/cumbuca.js) — incluindo o mesmo apelido pra grafia errada (ver PRODUCT_KEY_ALIASES lá).
 function cancelLooseKey(name){
-  return (name || '')
+  const k = (name || '')
     .normalize('NFD').replace(/[̀-ͯ]/g,'')
     .toLowerCase()
     .replace(/["']/g,'')
@@ -1019,7 +1018,9 @@ function cancelLooseKey(name){
     .replace(/[!.,]+\s*$/,'')
     .replace(/\s+/g,' ')
     .trim();
+  return CANCEL_KEY_ALIASES[k] || k;
 }
+const CANCEL_KEY_ALIASES = { 'estrogonoffe sarado': 'estrogonofe sarado' };
 const CANCEL_RAW = window.CUMBUCA_CANCELAMENTOS || {};
 // looseKey -> mês -> {unid, valor, motivo, rank}. rank = posição no ranking de cancelamentos daquele
 // mês (1 = o item mais cancelado da rede), usado pra medir quão grave foi aquele mês pro produto.
