@@ -410,6 +410,10 @@ no navegador (Safari/Chrome).</div></noscript>
       </details>
       <div class="kpirow" id="produtos-produto-kpis" style="margin-bottom:16px;"></div>
       <div class="chartbox" id="produtos-evolucao-chart"></div>
+      <details id="produtos-price-events-wrap" style="margin-top:10px;display:none;">
+        <summary style="cursor:pointer;font-size:.8rem;font-weight:700;color:var(--ink-soft);">📍 Ajustes de preço no período (linhas pontilhadas no gráfico)</summary>
+        <div class="insights" id="produtos-price-events" style="margin-top:8px;"></div>
+      </details>
       <div style="margin-top:16px;">
         <p class="sub" id="produtos-pedidos-chart-sub" style="margin-bottom:6px;"></p>
         <div class="chartbox" id="produtos-pedidos-chart"></div>
@@ -735,7 +739,7 @@ function svgLineChart(el, {labels, series, fmtKind}){
 // Combo barras+linha com dois eixos (esquerda = barras, direita = linha) — usado pra comparar
 // Pedidos Totais (barras) com a Participação do produto nos pedidos (linha) no MESMO gráfico, em vez
 // de dois gráficos de linha separados que obrigam o olho a ficar pulando de um pro outro.
-function svgComboBarLineChart(el, {labels, barValues, barColor, barFmtKind, barName, lineValues, lineColor, lineFmtKind, lineName}){
+function svgComboBarLineChart(el, {labels, barValues, barColor, barFmtKind, barName, lineValues, lineColor, lineFmtKind, lineName, markers}){
   const W=640,H=250, padL=54,padR=50,padT=18,padB=36;
   const innerW=W-padL-padR, innerH=H-padT-padB;
   const barMax = Math.max(...barValues, 0.0001) * 1.15;
@@ -779,9 +783,17 @@ function svgComboBarLineChart(el, {labels, barValues, barColor, barFmtKind, barN
   });
   const line = `<polyline points="${pts}" fill="none" stroke="${lineColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>`;
   const dots = lineValues.map((v,i)=>`<circle cx="${xFor(i)}" cy="${yForLine(v)}" r="3.5" fill="${lineColor}" opacity="0.8"/>`).join('');
+  // Marcadores verticais pontilhados pra ajustes de preço de cardápio no mesmo mês — contexto pra
+  // interpretar um pico/queda na barra ou na linha sem precisar sair do gráfico pra entender o porquê.
+  let markerLines = '', markerDots = '';
+  (markers||[]).forEach(mk=>{
+    const x = xFor(mk.i);
+    markerLines += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT+innerH}" stroke="#8a6d1a" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.65"/>`;
+    markerDots += `<circle cx="${x}" cy="${padT-1}" r="4.5" fill="#8a6d1a" stroke="#fff" stroke-width="1.2" style="cursor:pointer" data-tip="${esc(mk.tip)}"/>`;
+  });
   const legend = `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px;font-size:11.5px;color:#5c5a55"><span style="width:9px;height:9px;border-radius:2px;background:${barColor};opacity:0.78;display:inline-block"></span>${esc(barName)}</span>
-    <span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#5c5a55"><span style="width:9px;height:9px;border-radius:50%;background:${lineColor};opacity:0.8;display:inline-block"></span>${esc(lineName)}</span>`;
-  el.innerHTML = `<div style="margin-bottom:6px">${legend}</div><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${grid}${bars}${line}${dots}${barHits}${lineHits}${axisLabels}</svg>`;
+    <span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#5c5a55"><span style="width:9px;height:9px;border-radius:50%;background:${lineColor};opacity:0.8;display:inline-block"></span>${esc(lineName)}</span>${(markers&&markers.length)?`<span style="display:inline-flex;align-items:center;gap:5px;margin-left:14px;font-size:11.5px;color:#5c5a55"><span style="width:9px;height:9px;border-radius:50%;background:#8a6d1a;display:inline-block"></span>Ajuste de preço</span>`:''}`;
+  el.innerHTML = `<div style="margin-bottom:6px">${legend}</div><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${grid}${markerLines}${bars}${line}${dots}${barHits}${lineHits}${markerDots}${axisLabels}</svg>`;
   const tip = ensureChartTooltip();
   el.querySelectorAll('[data-tip]').forEach(c=>{
     c.addEventListener('mouseenter', ()=>{ tip.textContent = c.dataset.tip; tip.style.display = 'block'; });
@@ -1012,6 +1024,25 @@ function produtosScopeColor(scopeId){
   }
   return scopeColor(scopeId);
 }
+
+// Ajustes de preço de cardápio registrados pela agência (doc da cliente, não vem da planilha) —
+// servem de contexto pras variações de venda/cancelamento vistas na "Evolução do produto". `scope`
+// é 'rede' (toda a rede) ou o nome exato de uma marca (ver STORES[].brand) pra ajustes feitos só nela.
+const PRICE_EVENTS = [
+  {month:'agosto', label:'12/08', scope:'rede', desc:'Ajuste de preço em toda a rede.'},
+  {month:'setembro', label:'01/09', scope:'rede', desc:'Ajuste de preço em toda a rede.'},
+  {month:'outubro', label:'05/10', scope:'rede', desc:'Ajuste de preço em toda a rede.'},
+  {month:'outubro', label:'20/10', scope:'Cumbuca Brasileira', desc:'Ajuste de preço na Cumbuca Brasileira — aumento nos pratos que estavam mais baratos, para igualar com os preços da Zona Sul.'},
+  {month:'novembro', label:'09/11', scope:'rede', desc:'Ajuste de preços em todas as lojas.'}
+];
+function priceEventAppliesToScope(ev, scopeId){
+  if(ev.scope==='rede') return true;
+  return produtosUnitIdsForScope(scopeId).some(id=>{ const s = storeInfo(id); return s && s.brand===ev.scope; });
+}
+function priceEventsForScope(months, scopeId){
+  return PRICE_EVENTS.filter(ev => months.includes(ev.month) && priceEventAppliesToScope(ev, scopeId));
+}
+
 function buildProdutosStoreSelect(sel){
   const prevValue = sel.value;
   sel.innerHTML = '';
@@ -1434,12 +1465,25 @@ function renderProdutoEvolucao(){
   const values = months.map(m => (prod && prod.monthly[m]) ? prod.monthly[m][ind.id] : null);
   document.getElementById('produtos-evolucao-sub').textContent = prod ? `${ind.label} de "${prod.name}" em ${produtosScopeLabel(storeId)}, sobreposto aos cancelamentos do produto na rede.` : 'Selecione um produto.';
   const cancelVals = months.map(m => { const cd = prod ? cancelDataFor(prod.name, m) : null; return cd ? cd.unid : 0; });
+  const priceEvents = priceEventsForScope(months, storeId);
+  const priceEventsWrap = document.getElementById('produtos-price-events-wrap');
+  if(!prod || !priceEvents.length){
+    priceEventsWrap.style.display = 'none';
+  } else {
+    priceEventsWrap.style.display = '';
+    document.getElementById('produtos-price-events').innerHTML = priceEvents
+      .map(ev => insightHtml('info', `${ev.label}: ${esc(ev.desc)}`)).join('');
+  }
   if(!prod){
     document.getElementById('produtos-evolucao-chart').innerHTML = '';
   } else {
     // Indicador escolhido (barras) sobreposto aos cancelamentos (linha) — em vez de um gráfico de
     // barras separado do lado, que exigia olhar pra dois lugares pra ligar uma queda de vendas a um
-    // pico de cancelamento no mesmo mês.
+    // pico de cancelamento no mesmo mês. Marcadores verticais indicam meses com ajuste de preço de
+    // cardápio, pra não confundir uma queda de venda pós-reajuste com perda real de demanda.
+    const byMonthEvents = {};
+    priceEvents.forEach(ev => { (byMonthEvents[ev.month] = byMonthEvents[ev.month] || []).push(ev); });
+    const markers = months.map((m,i) => byMonthEvents[m] ? {i, tip: 'Ajuste de preço: ' + byMonthEvents[m].map(ev=>ev.label).join(', ')} : null).filter(Boolean);
     svgComboBarLineChart(document.getElementById('produtos-evolucao-chart'), {
       labels: months.map(formatMonthShort),
       barValues: values.map(v=>v||0),
@@ -1449,7 +1493,8 @@ function renderProdutoEvolucao(){
       lineValues: cancelVals,
       lineColor: '#b23b2e',
       lineFmtKind: 'int',
-      lineName: 'Cancelamentos (rede)'
+      lineName: 'Cancelamentos (rede)',
+      markers
     });
   }
   const rows = months.map(m=>{
