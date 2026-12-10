@@ -1039,8 +1039,8 @@ const PRICE_EVENTS = [
   {month:'outubro', label:'05/10', scope:'rede', desc:'Ajuste de preço em toda a rede.'},
   {month:'outubro', label:'20/10', scope:'Cumbuca Brasileira', desc:'Ajuste de preço na Cumbuca Brasileira — aumento nos pratos que estavam mais baratos, para igualar com os preços da Zona Sul.'},
   {month:'novembro', label:'09/11', scope:'rede', desc:'Ajuste de preços em todas as lojas.'},
-  {month:'dezembro', label:'03/12', scope:'regiao:Zona Sul', product:'pf da cumbuca', desc:'PF da Cumbuca: categoria "No precinho" (promo) ajustada para R$ 39,95; categoria oficial de R$ 49,95 para R$ 43,95 — todas as lojas da Zona Sul.'},
-  {month:'dezembro', label:'08/12', scope:'regiao:Tijuca', product:'pf da cumbuca', desc:'PF da Cumbuca: categoria "No precinho" (promo) ajustada para R$ 39,95; categoria oficial de R$ 49,95 para R$ 43,95 — todas as lojas da Tijuca.'}
+  {month:'dezembro', label:'03/12', scope:'regiao:Zona Sul', product:'pf da cumbuca', officialPrice:43.95, promoPrice:39.95, desc:'PF da Cumbuca: categoria "No precinho" (promo) ajustada para R$ 39,95; categoria oficial de R$ 49,95 para R$ 43,95 — todas as lojas da Zona Sul.'},
+  {month:'dezembro', label:'08/12', scope:'regiao:Tijuca', product:'pf da cumbuca', officialPrice:43.95, promoPrice:39.95, desc:'PF da Cumbuca: categoria "No precinho" (promo) ajustada para R$ 39,95; categoria oficial de R$ 49,95 para R$ 43,95 — todas as lojas da Tijuca.'}
 ];
 function priceEventAppliesToScope(ev, scopeId){
   if(ev.scope==='rede') return true;
@@ -1552,6 +1552,11 @@ function renderProdutoEvolucao(){
     priceOfficialEl.innerHTML = '';
   } else {
     const rows = priceCatalogForScope(prod.name, storeId);
+    // Ajuste(s) mais recente(s) registrado(s) pra ESSE prato específico, com preço explícito (ver
+    // officialPrice/promoPrice em PRICE_EVENTS) — pega o último aplicável ao escopo/produto atual,
+    // pra continuar a linha do tempo além do nov/26 da planilha (ex.: o ajuste de 03/12 ou 08/12 do
+    // PF da Cumbuca, que já aconteceu e deixou o preço oficial defasado em relação à planilha).
+    const priceOverride = priceEvents.filter(ev => ev.officialPrice!=null).slice(-1)[0];
     if(!rows.length){
       priceOfficialEl.innerHTML = '';
     } else {
@@ -1565,7 +1570,14 @@ function renderProdutoEvolucao(){
         // já com o último ajuste (09/11) aplicado — por isso o rótulo fala em "antes dos ajustes"
         // e "depois do ajuste de 09/11", não em "jan/26 → nov/26" (que pode parecer que o ajuste
         // aconteceu em janeiro, quando não houve nenhum ajuste registrado até agosto).
-        return insightHtml('info', `${brandTag}Preço ${r.isPromo?'(promo)':'oficial'} antes dos ajustes registrados (até jul/26) → depois do ajuste de 09/11 (nov/26): ${fmt(r.jan,'money')} → ${fmt(r.nov,'money')}${trend}.${promoNote}`);
+        let line = `${brandTag}Preço ${r.isPromo?'(promo)':'oficial'} antes dos ajustes registrados (até jul/26) → depois do ajuste de 09/11 (nov/26): ${fmt(r.jan,'money')} → ${fmt(r.nov,'money')}${trend}.`;
+        if(priceOverride && !r.isPromo){
+          const dOverride = pctChange(r.nov, priceOverride.officialPrice);
+          const trendOverride = dOverride>0.05 ? ` (subiu ${formatNumberPtBR(dOverride,1)}%)` : (dOverride<-0.05 ? ` (caiu ${formatNumberPtBR(Math.abs(dOverride),1)}%)` : ' (sem mudança)');
+          line += ` → depois do ajuste de ${priceOverride.label} (${priceEventScopeTag(priceOverride)}): ${fmt(priceOverride.officialPrice,'money')}${trendOverride}.`;
+        }
+        line += promoNote;
+        return insightHtml('info', line);
       }).join('');
     }
   }
