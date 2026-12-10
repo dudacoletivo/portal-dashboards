@@ -410,7 +410,8 @@ no navegador (Safari/Chrome).</div></noscript>
       </details>
       <div class="kpirow" id="produtos-produto-kpis" style="margin-bottom:16px;"></div>
       <div class="chartbox" id="produtos-evolucao-chart"></div>
-      <details id="produtos-price-events-wrap" style="margin-top:10px;display:none;">
+      <div class="insights" id="produtos-price-official" style="margin-top:10px;"></div>
+      <details id="produtos-price-events-wrap" style="margin-top:8px;display:none;">
         <summary style="cursor:pointer;font-size:.8rem;font-weight:700;color:var(--ink-soft);">📍 Ajustes de preço no período (linhas pontilhadas no gráfico)</summary>
         <div class="insights" id="produtos-price-events" style="margin-top:8px;"></div>
       </details>
@@ -1042,6 +1043,55 @@ function priceEventAppliesToScope(ev, scopeId){
 function priceEventsForScope(months, scopeId){
   return PRICE_EVENTS.filter(ev => months.includes(ev.month) && priceEventAppliesToScope(ev, scopeId));
 }
+// Selo curto indicando se o ajuste foi na rede toda ou só numa marca — pra não precisar abrir a
+// descrição completa pra saber se aquele ajuste vale pra loja/marca que está selecionada.
+function priceEventScopeTag(ev){
+  return ev.scope==='rede' ? 'Toda a rede' : ('Só ' + ev.scope);
+}
+
+// --- Preços oficiais de cardápio (planilha "Novos Preços - Novembro 2026" da cliente) ---
+// Cada linha é [nome do item na planilha, marca ('S'=Saudável, 'B'=Brasileira), categoria
+// (0=preço oficial do prato, 1=categoria "No precinho" — promocional, não é o valor "oficial" do
+// prato, mas o reajuste dela também importa pra entender o impacto de alta/baixa dessa seção),
+// preço em jan/26, preço em nov/26]. Fica de fora da planilha a categoria "Cumbuca Hits" (não é
+// uma seção "oficial" de cardápio, é uma vitrine com preço calculado a partir de outras categorias)
+// e "Lojinha da Cumbuca" (merchandising, não é prato). Preço = Médio quando existe, senão Grande
+// (Combos/Família só têm um valor fixo, que a planilha guarda na coluna Grande).
+const PRICE_CATALOG = [["Poke Perfeito","S",1,42.95,44.95],["PF da Cumbuca.","S",1,45.95,49.95],["Frango Divino.","S",1,44.9,48.95],["Frango Elegante.","S",1,39.95,43.95],["Estrogonofe Sarado","S",1,42.95,49.95],["Feijuca.","S",1,39.95,43.95],["Wrap Caesar.","S",1,39.95,39.95],["Wrap Divino.","S",1,39.95,45.95],["Wrap Elegante.","S",1,39.95,42.95],["Fala duvido e ganhe 1 sobremesa grátis (Combo Individual)","S",0,63.9,67.95],["Leva logo duas - até 30% de desconto na segunda Cumbuca","S",0,49.95,54.95],["Leva logo três - até 70% de desconto na terceira Cumbuca","S",0,99.95,107.95],["Combo de Wrap do seu jeito","S",0,29.95,32.95],["Wrap + Acompanhamento + Bebida","S",0,29.95,32.95],["Leva logo dois: 30% de desconto no 2º Wrap","S",0,84.95,89.95],["Frango Elegante.","S",0,44.95,43.95],["Salpí, amor!","S",0,46.95,49.95],["Salmão Hula Hula","S",0,64.95,67.95],["Classiquinha de Frango (Salada Caesar)","S",0,49.95,54.95],["Salada Macaprese","S",0,52.95,59.95],["Salmão Alto Astral","S",0,69.95,75.95],["Salmão Surreal","S",0,62.95,67.95],["To Veggie 2.0","S",0,46.95,52.95],["Mexícomigo (Novidade)","S",0,54.95,59.95],["Pf da Cumbuca","S",0,49.95,53.95],["Carne divina","S",0,54.95,59.95],["Feijuca","S",0,49.95,49.95],["Bobógodó da mamãe Claudia","S",0,54.95,59.95],["Parmegiana Sarado","S",0,57.95,59.95],["Estrogonofe Sarado","S",0,52.95,54.95],["Frango divino","S",0,49.95,49.95],["Picadinho Fenomenal","S",0,59.95,59.95],["Churrasco Árabe 2.0","S",0,57.95,62.95],["Nhoque \"tarja preta\"","S",0,49.95,54.95],["Nhoque \"coguzen\"","S",0,49.95,55.95],["Risoto \"antiestresse\"","S",0,59.95,64.95],["Risoto \"coguzen\"","S",0,55.95,59.95],["Salmão Divino","S",0,62.95,69.95],["Poke Croc","S",0,49.95,52.95],["Poke Hula Hula","S",0,49.95,54.95],["Poke Perfeito","S",0,49.95,52.95],["Poke Pode","S",0,54.95,57.95],["Poke Surreal","S",0,54.95,59.95],["Feijuca (Família)","S",0,89.95,89.95],["Parmegiana Sarado (Família).","S",0,114.95,114.95],["Estrogonofe Sarado (Família).","S",0,114.95,114.95],["Bobogodó da mamãe Claudia (Família).","S",0,109.95,114.95],["Nhoque Tarja Preta (Família).","S",0,109.95,114.95],["Wrap do seu jeito","S",0,49.95,49.95],["Wrap Lanche Feliz","S",0,63.8,69.95],["Wrap n' Roll","S",0,42.95,45.95],["Wrap Supremo!","S",0,49.95,54.95],["Wrap Divino","S",0,49.95,49.95],["Wrap S-U-R-R-E-A-L 2.0","S",0,49.95,54.95],["Wrap Capresito - Solidário","S",0,49.95,52.95],["Wrap Caesar","S",0,49.95,44.95],["Wrap Elegante","S",0,49.95,47.95],["Wrap Fenomenal","S",0,54.95,59.95],["Wrap Méxicomigo","S",0,52.95,57.95],["Wrap Parmegiana","S",0,49.95,52.95],["Camarão Pop","S",0,49.95,52.95],["Pira no Aipim","S",0,17.95,19.9],["Classiquinha","S",0,22.95,24.95],["Pira na Batatinha Baroa","S",0,19.95,21.95],["Pira na Batatinha Roxa","S",0,17.95,19.95],["Pira na Batatinha","S",0,15.95,15.95],["Frango Pop","S",0,34.95,37.95],["Apple Pai Fit","S",0,14.95,15.95],["Chocumbuca","S",0,12.95,13.95],["Churros do Chaves","S",0,14.95,15.95],["Tiramisu, Tirami O Estresse","S",0,14.95,15.95],["Paçoquinha de colher","S",0,12.95,13.95],["\"Bixcoito\" Saudável","S",0,12.95,13.95],["Shot de limão!","S",0,14.95,15.95],["Supernoffe","S",0,14.95,15.95],["Sucos naturais","S",0,15.9,16.95],["Laranja legal","S",0,11.95,12.95],["Água de Coco Coco Legal Garrafa 300ml","S",0,11.95,12.95],["Coca-Cola Original 350ml","S",0,9.95,10.95],["Refrigerante Coca Cola Zero Lata 350ml","S",0,9.95,10.95],["Fanta Guaraná 350ml","S",0,9.95,10.95],["Fanta Guaraná Sem Açúcar 350ml","S",0,9.95,10.95],["Refrigerante Schweppes Citrus 350ml","S",0,9.95,10.95],["Água Mineral Crystal Sem Gás 500ml","S",0,6.95,7.95],["Água com Gás Crystal 500ml","S",0,7.95,8.95],["Mate da Casa","S",0,8.95,8.95],["PF da Cumbuca","B",1,45.95,49.95],["Frango Divino.","B",1,44.9,48.95],["Frango Elegante.","B",1,39.95,43.95],["Estrogonofe Sarado","B",1,42.95,49.95],["Feijuca.","B",1,39.95,43.95],["Wrap Caesar.","B",1,39.95,39.95],["Wrap Divino.","B",1,39.95,45.95],["Wrap Elegante.","B",1,39.95,42.95],["Fala duvido e ganhe 1 sobremesa grátis (Combo Individual)","B",0,63.9,67.95],["Leva logo duas - até 30% de desconto na segunda Cumbuca","B",0,49.95,54.95],["Leva logo três - até 70% de desconto na terceira Cumbuca","B",0,99.95,107.95],["Combo de Wrap do seu jeito","B",0,29.95,32.95],["Wrap + Acompanhamento + Bebida","B",0,29.95,32.95],["Leva logo dois: 30% de desconto no 2º Wrap","B",0,84.95,89.95],["Pf da Cumbuca","B",0,49.95,53.95],["Carne divina","B",0,54.95,59.95],["Feijuca","B",0,49.95,49.95],["Bobógodó da mamãe Claudia","B",0,54.95,59.95],["Parmegiana Sarado","B",0,57.95,59.95],["Estrogonofe Sarado","B",0,52.95,54.95],["Frango divino","B",0,49.95,49.95],["Salpí, amor!","B",0,46.95,49.95],["Picadinho Fenomenal","B",0,59.95,59.95],["Salmão Hula Hula","B",0,64.95,67.95],["Churrasco Árabe 2.0","B",0,57.95,62.95],["Classiquinha de Frango (Salada Caesar)","B",0,49.95,54.95],["Salada Macaprese","B",0,52.95,59.95],["Nhoque \"tarja preta\"","B",0,49.95,54.95],["Salmão Alto Astral","B",0,69.95,75.95],["Nhoque \"coguzen\"","B",0,49.95,55.95],["Salmão Surreal","B",0,62.95,67.95],["Risoto \"antiestresse\"","B",0,59.95,64.95],["To Veggie 2.0","B",0,46.95,52.95],["Risoto \"coguzen\"","B",0,55.95,59.95],["Salmão Divino","B",0,62.95,69.95],["Mexícomigo (Novidade)","B",0,54.95,59.95],["Poke Croc","B",0,49.95,52.95],["Poke Hula Hula","B",0,49.95,54.95],["Poke Perfeito","B",0,49.95,52.95],["Poke Pode","B",0,54.95,57.95],["Poke Surreal","B",0,54.95,59.95],["Feijuca (Família)","B",0,89.95,89.95],["Parmegiana Sarado (Família).","B",0,114.95,114.95],["Estrogonofe Sarado (Família).","B",0,114.95,114.95],["Bobogodó da mamãe Claudia (Família).","B",0,109.95,114.95],["Nhoque Tarja Preta (Família).","B",0,109.95,114.95],["Wrap do seu jeito","B",0,49.95,49.95],["Wrap Lanche Feliz","B",0,63.8,69.95],["Wrap n' Roll","B",0,42.95,45.95],["Wrap Supremo!","B",0,49.95,54.95],["Wrap Divino","B",0,49.95,49.95],["Wrap S-U-R-R-E-A-L 2.0","B",0,49.95,54.95],["Wrap Capresito - Solidário","B",0,49.95,52.95],["Wrap Caesar","B",0,49.95,44.95],["Wrap Elegante","B",0,49.95,47.95],["Wrap Fenomenal","B",0,54.95,59.95],["Wrap Méxicomigo","B",0,52.95,57.95],["Wrap Parmegiana","B",0,49.95,54.95],["Camarão Pop","B",0,49.95,52.95],["Pira no Aipim","B",0,17.95,19.9],["Classiquinha","B",0,22.95,24.95],["Pira na Batatinha Baroa","B",0,19.95,21.95],["Pira na Batatinha Roxa","B",0,17.95,19.95],["Pira na Batatinha","B",0,15.95,15.95],["Frango Pop","B",0,34.95,37.95],["Apple Pai Fit","B",0,14.95,15.95],["Chocumbuca","B",0,12.95,13.95],["Churros do Chaves","B",0,14.95,15.95],["Tiramisu, Tirami O Estresse","B",0,14.95,15.95],["Paçoquinha de colher","B",0,12.95,13.95],["\"Bixcoito\" Saudável","B",0,12.95,13.95],["Shot de limão!","B",0,14.95,15.95],["Supernoffe","B",0,14.95,15.95],["Sucos naturais","B",0,15.9,16.95],["Laranja legal","B",0,11.95,12.95],["Água de Coco Coco Legal Garrafa 300ml","B",0,11.95,12.95],["Coca-Cola Original 350ml","B",0,9.95,10.95],["Refrigerante Coca Cola Zero Lata 350ml","B",0,9.95,10.95],["Fanta Guaraná 350ml","B",0,9.95,10.95],["Fanta Guaraná Sem Açúcar 350ml","B",0,9.95,10.95],["Refrigerante Schweppes Citrus 350ml","B",0,9.95,10.95],["Água Mineral Crystal Sem Gás 500ml","B",0,6.95,7.95],["Água com Gás Crystal 500ml","B",0,7.95,8.95],["Mate da Casa","B",0,8.95,8.95]];
+const PRICE_CATALOG_BRAND = { S:'Cumbuca Saudável', B:'Cumbuca Brasileira' };
+// Agrupa o catálogo por marca + chave normalizada (mesma normalização do cancelamento, ver
+// cancelLooseKey mais abaixo) na primeira vez que for usado — troca um find() linear a cada
+// chamada por um lookup direto, já que o catálogo é consultado pra cada produto do Top 20.
+let _priceCatalogIndex = null;
+function priceCatalogIndex(){
+  if(_priceCatalogIndex) return _priceCatalogIndex;
+  const idx = {};
+  PRICE_CATALOG.forEach(([name, brandCode, kind, jan, nov])=>{
+    const brand = PRICE_CATALOG_BRAND[brandCode];
+    const key = brand + '|' + cancelLooseKey(name);
+    const row = { brand, kind, jan, nov };
+    idx[key] = idx[key] || [];
+    idx[key].push(row);
+  });
+  _priceCatalogIndex = idx;
+  return idx;
+}
+// Pra cada marca presente no escopo selecionado, acha o preço "oficial" do produto (categoria
+// normal do cardápio) — ou, se só existir na categoria promocional "No precinho", devolve esse
+// como fallback marcado (isPromo), já que nesse caso não existe valor "oficial" pra comparar.
+function priceCatalogForScope(productName, scopeId){
+  const idx = priceCatalogIndex();
+  const brands = new Set(produtosUnitIdsForScope(scopeId).map(id=>{ const s = storeInfo(id); return s && s.brand; }).filter(Boolean));
+  const out = [];
+  brands.forEach(brand=>{
+    const rows = idx[brand + '|' + cancelLooseKey(productName)] || [];
+    const official = rows.find(r=>r.kind===0);
+    const promo = rows.find(r=>r.kind===1);
+    if(official) out.push({ brand, jan: official.jan, nov: official.nov, isPromo: false, promo });
+    else if(promo) out.push({ brand, jan: promo.jan, nov: promo.nov, isPromo: true, promo: null });
+  });
+  return out;
+}
 
 function buildProdutosStoreSelect(sel){
   const prevValue = sel.value;
@@ -1472,7 +1522,27 @@ function renderProdutoEvolucao(){
   } else {
     priceEventsWrap.style.display = '';
     document.getElementById('produtos-price-events').innerHTML = priceEvents
-      .map(ev => insightHtml('info', `${ev.label}: ${esc(ev.desc)}`)).join('');
+      .map(ev => insightHtml('info', `${ev.label} (${priceEventScopeTag(ev)}): ${esc(ev.desc)}`)).join('');
+  }
+  // Preço oficial do item (planilha de preços da cliente) de jan/26 pra nov/26 — por marca, já
+  // que "Pf da Cumbuca" e outros pratos têm preços diferentes na Saudável e na Brasileira. Isso dá
+  // o número real do reajuste, em vez de só a data (ver PRICE_EVENTS acima pra "quando" aconteceu).
+  const priceOfficialEl = document.getElementById('produtos-price-official');
+  if(!prod){
+    priceOfficialEl.innerHTML = '';
+  } else {
+    const rows = priceCatalogForScope(prod.name, storeId);
+    if(!rows.length){
+      priceOfficialEl.innerHTML = '';
+    } else {
+      priceOfficialEl.innerHTML = rows.map(r=>{
+        const d = r.jan ? pctChange(r.jan, r.nov) : null;
+        const brandTag = rows.length>1 ? `${esc(r.brand)}: ` : '';
+        const trend = d==null ? '' : (d>0.05 ? ` (subiu ${formatNumberPtBR(d,1)}%)` : (d<-0.05 ? ` (caiu ${formatNumberPtBR(Math.abs(d),1)}%)` : ' (sem mudança)'));
+        const promoNote = r.isPromo ? ' — só existe na categoria promocional "No precinho", não tem preço oficial de cardápio pra esse item.' : (r.promo ? ` <span style="opacity:.75">(também vendido com desconto na categoria "No precinho": ${fmt(r.promo.jan,'money')} → ${fmt(r.promo.nov,'money')})</span>` : '');
+        return insightHtml('info', `${brandTag}Preço ${r.isPromo?'(promo)':'oficial'} de jan/26 para nov/26: ${fmt(r.jan,'money')} → ${fmt(r.nov,'money')}${trend}.${promoNote}`);
+      }).join('');
+    }
   }
   if(!prod){
     document.getElementById('produtos-evolucao-chart').innerHTML = '';
