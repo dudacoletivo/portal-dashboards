@@ -1028,25 +1028,45 @@ function produtosScopeColor(scopeId){
 
 // Ajustes de preço de cardápio registrados pela agência (doc da cliente, não vem da planilha) —
 // servem de contexto pras variações de venda/cancelamento vistas na "Evolução do produto". `scope`
-// é 'rede' (toda a rede) ou o nome exato de uma marca (ver STORES[].brand) pra ajustes feitos só nela.
+// é 'rede' (toda a rede), o nome exato de uma marca (ver STORES[].brand) pra ajustes feitos só
+// nela, ou 'regiao:<unit>' (ver STORES[].unit, ex. 'regiao:Zona Sul') pra ajustes feitos só numa
+// região, independente da marca. `product` (opcional) é a mesma chave normalizada usada no select
+// de produto (cancelLooseKey) — presente só quando o ajuste é de UM prato específico, não da
+// rede/marca/região inteira; nesse caso o evento só aparece quando esse prato está selecionado.
 const PRICE_EVENTS = [
   {month:'agosto', label:'12/08', scope:'rede', desc:'Ajuste de preço em toda a rede.'},
   {month:'setembro', label:'01/09', scope:'rede', desc:'Ajuste de preço em toda a rede.'},
   {month:'outubro', label:'05/10', scope:'rede', desc:'Ajuste de preço em toda a rede.'},
   {month:'outubro', label:'20/10', scope:'Cumbuca Brasileira', desc:'Ajuste de preço na Cumbuca Brasileira — aumento nos pratos que estavam mais baratos, para igualar com os preços da Zona Sul.'},
-  {month:'novembro', label:'09/11', scope:'rede', desc:'Ajuste de preços em todas as lojas.'}
+  {month:'novembro', label:'09/11', scope:'rede', desc:'Ajuste de preços em todas as lojas.'},
+  {month:'dezembro', label:'03/12', scope:'regiao:Zona Sul', product:'pf da cumbuca', desc:'PF da Cumbuca: categoria "No precinho" (promo) ajustada para R$ 39,95; categoria oficial de R$ 49,95 para R$ 43,95 — todas as lojas da Zona Sul.'},
+  {month:'dezembro', label:'08/12', scope:'regiao:Tijuca', product:'pf da cumbuca', desc:'PF da Cumbuca: categoria "No precinho" (promo) ajustada para R$ 39,95; categoria oficial de R$ 49,95 para R$ 43,95 — todas as lojas da Tijuca.'}
 ];
 function priceEventAppliesToScope(ev, scopeId){
   if(ev.scope==='rede') return true;
+  if(ev.scope.indexOf('regiao:')===0){
+    const region = ev.scope.slice('regiao:'.length);
+    return produtosUnitIdsForScope(scopeId).some(id=>{ const s = storeInfo(id); return s && s.unit===region; });
+  }
   return produtosUnitIdsForScope(scopeId).some(id=>{ const s = storeInfo(id); return s && s.brand===ev.scope; });
 }
-function priceEventsForScope(months, scopeId){
-  return PRICE_EVENTS.filter(ev => months.includes(ev.month) && priceEventAppliesToScope(ev, scopeId));
+// productKey (opcional): quando passado, ajustes de um prato específico (ev.product) só entram se
+// bater com o produto selecionado; ajustes gerais (sem ev.product) sempre entram. Não filtra mais
+// por mês aqui — isso fica a cargo de quem for plotar marcador no gráfico (precisa do mês estar
+// nos dados do Top 20), mas a lista de ajustes registrados vale mesmo pra meses fora desse range
+// (ex.: um ajuste de dezembro antes do Top 20 de dezembro existir).
+function priceEventsForScope(scopeId, productKey){
+  return PRICE_EVENTS.filter(ev => {
+    if(ev.product && ev.product!==productKey) return false;
+    return priceEventAppliesToScope(ev, scopeId);
+  });
 }
-// Selo curto indicando se o ajuste foi na rede toda ou só numa marca — pra não precisar abrir a
-// descrição completa pra saber se aquele ajuste vale pra loja/marca que está selecionada.
+// Selo curto indicando se o ajuste foi na rede toda, só numa marca ou só numa região — pra não
+// precisar abrir a descrição completa pra saber se aquele ajuste vale pra loja selecionada.
 function priceEventScopeTag(ev){
-  return ev.scope==='rede' ? 'Toda a rede' : ('Só ' + ev.scope);
+  if(ev.scope==='rede') return 'Toda a rede';
+  if(ev.scope.indexOf('regiao:')===0) return 'Só ' + ev.scope.slice('regiao:'.length);
+  return 'Só ' + ev.scope;
 }
 
 // --- Preços oficiais de cardápio (planilha "Novos Preços - Novembro 2026" da cliente) ---
@@ -1515,7 +1535,7 @@ function renderProdutoEvolucao(){
   const values = months.map(m => (prod && prod.monthly[m]) ? prod.monthly[m][ind.id] : null);
   document.getElementById('produtos-evolucao-sub').textContent = prod ? `${ind.label} de "${prod.name}" em ${produtosScopeLabel(storeId)}, sobreposto aos cancelamentos do produto na rede.` : 'Selecione um produto.';
   const cancelVals = months.map(m => { const cd = prod ? cancelDataFor(prod.name, m) : null; return cd ? cd.unid : 0; });
-  const priceEvents = priceEventsForScope(months, storeId);
+  const priceEvents = priceEventsForScope(storeId, key);
   const priceEventsWrap = document.getElementById('produtos-price-events-wrap');
   if(!prod || !priceEvents.length){
     priceEventsWrap.style.display = 'none';
