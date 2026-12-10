@@ -1540,7 +1540,12 @@ function renderProdutoEvolucao(){
         const brandTag = rows.length>1 ? `${esc(r.brand)}: ` : '';
         const trend = d==null ? '' : (d>0.05 ? ` (subiu ${formatNumberPtBR(d,1)}%)` : (d<-0.05 ? ` (caiu ${formatNumberPtBR(Math.abs(d),1)}%)` : ' (sem mudança)'));
         const promoNote = r.isPromo ? ' — só existe na categoria promocional "No precinho", não tem preço oficial de cardápio pra esse item.' : (r.promo ? ` <span style="opacity:.75">(também vendido com desconto na categoria "No precinho": ${fmt(r.promo.jan,'money')} → ${fmt(r.promo.nov,'money')})</span>` : '');
-        return insightHtml('info', `${brandTag}Preço ${r.isPromo?'(promo)':'oficial'} de jan/26 para nov/26: ${fmt(r.jan,'money')} → ${fmt(r.nov,'money')}${trend}.${promoNote}`);
+        // A planilha da cliente só tem 2 pontos no tempo (jan/26 e nov/26) — não um valor por mês.
+        // jan/26 é anterior a todos os 5 ajustes datados (o primeiro é 12/08), e nov/26 é o preço
+        // já com o último ajuste (09/11) aplicado — por isso o rótulo fala em "antes dos ajustes"
+        // e "depois do ajuste de 09/11", não em "jan/26 → nov/26" (que pode parecer que o ajuste
+        // aconteceu em janeiro, quando não houve nenhum ajuste registrado até agosto).
+        return insightHtml('info', `${brandTag}Preço ${r.isPromo?'(promo)':'oficial'} antes dos ajustes registrados (até jul/26) → depois do ajuste de 09/11 (nov/26): ${fmt(r.jan,'money')} → ${fmt(r.nov,'money')}${trend}.${promoNote}`);
       }).join('');
     }
   }
