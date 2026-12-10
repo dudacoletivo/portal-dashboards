@@ -137,6 +137,12 @@
     background:var(--terra-soft);color:#8a4f30;}
   .tag.rede{background:#EDE7DA;color:#6b5a2e;}
 
+  .badge{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:.72rem;
+    padding:3px 10px;border-radius:999px;white-space:nowrap;}
+  .badge.cat-cardapio{color:var(--teal-deep);background:var(--terra-soft);}
+  .badge.cat-ads{color:var(--bad);background:var(--bad-bg);}
+  .badge.cat-config{color:var(--neutral);background:var(--neutral-bg);}
+
   .note{padding:11px 15px;border-radius:var(--radius-sm);font-size:.8rem;line-height:1.45;
     background:var(--neutral-bg);border:1px solid #EAD9A9;color:#6b4b00;margin-bottom:14px;}
 
@@ -172,6 +178,7 @@ no navegador (Safari/Chrome).</div></noscript>
     <button class="tab-btn" data-tab="parcial">Parcial</button>
     <button class="tab-btn" data-tab="cancelamentos">Cancelamentos</button>
     <button class="tab-btn" data-tab="itens">Itens Cancelados</button>
+    <button class="tab-btn" data-tab="acoes">Ações</button>
   </nav>
 
   <!-- MÊS FECHADO -->
@@ -302,6 +309,30 @@ no navegador (Safari/Chrome).</div></noscript>
       <h2>Detalhe</h2>
       <div class="table-scroll">
         <table id="itens-table"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- AÇÕES -->
+  <section class="panel" id="panel-acoes">
+    <div class="card">
+      <h2>Ações</h2>
+      <p class="sub">Registro das principais mudanças de cardápio, ads e configurações da conta, para dar contexto às variações vistas nos números do dashboard.</p>
+      <div class="filterbar">
+        <div class="filtergroup">
+          <label class="title">Mês</label>
+          <select id="acoes-month-select"></select>
+        </div>
+        <div class="filtergroup">
+          <label class="title">Tipo de ação</label>
+          <select id="acoes-cat-select"></select>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Linha do tempo <span class="tag rede" id="acoes-count"></span></h2>
+      <div class="table-scroll">
+        <table id="acoes-table"></table>
       </div>
     </div>
   </section>
@@ -710,6 +741,81 @@ function renderItens(){
     `<thead><tr><th>Mês</th><th>Loja</th><th>Item</th><th>Categoria</th><th>Tipo</th><th>Motivo</th><th>Qtde</th><th>Valor</th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="empty-state">Sem itens para este filtro.</td></tr>'}</tbody>`;
 }
 
+/* ---------------- ações (linha do tempo) ---------------- */
+// Registro manual das principais mudanças de cardápio/ads/configuração da conta — não vem da
+// planilha, serve só de contexto pras variações vistas nos números do dashboard.
+const ACAO_CATEGORIAS = {
+  cardapio: {label:'Cardápio', badge:'cat-cardapio'},
+  ads: {label:'Ads', badge:'cat-ads'},
+  config: {label:'Configuração', badge:'cat-config'}
+};
+const MONTH_LABEL_FULL_NUM = {'01':'Janeiro','02':'Fevereiro','03':'Março','04':'Abril','05':'Maio','06':'Junho','07':'Julho','08':'Agosto','09':'Setembro','10':'Outubro','11':'Novembro','12':'Dezembro'};
+const ACOES = [
+  {date:'2026-12-07', categoria:'cardapio',
+    titulo:'Lançamento do cardápio novo',
+    desc:'Lançamento do cardápio novo no Manekineko.'},
+  {date:'2026-12-09', categoria:'ads',
+    titulo:'Aumento de budget de Ads',
+    desc:'Verba diária R$ 120,00 e lance R$ 1,10.',
+    detalhes:['CI (Campanha Inteligente): Ativo', 'Taxa grátis COPART: todos os clientes até 4km']}
+];
+ACOES.sort((a,b)=> a.date===b.date ? 0 : (a.date<b.date?-1:1));
+
+function acoesDateLabel(d){
+  const [y,m,day] = d.split('-');
+  return `${day}/${m}/${y}`;
+}
+function acoesRenderDetalhes(detalhes){
+  if(!detalhes || !detalhes.length) return '';
+  return `<ul style="margin:6px 0 0;padding-left:18px;color:var(--ink-soft);font-size:.82rem;">${detalhes.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`;
+}
+function acoesMatch(a, month, cat){
+  if(month!=='all' && a.date.slice(0,7)!==month) return false;
+  if(cat!=='all' && a.categoria!==cat) return false;
+  return true;
+}
+function populateAcoesFiltros(){
+  const monthSel = document.getElementById('acoes-month-select');
+  const prevMonth = monthSel.value;
+  const months = [...new Set(ACOES.map(a=>a.date.slice(0,7)))].sort();
+  monthSel.innerHTML = '<option value="all">Todos os meses</option>' + months.map(m=>{
+    const [y,mm] = m.split('-');
+    return `<option value="${m}">${MONTH_LABEL_FULL_NUM[mm]}/${y}</option>`;
+  }).join('');
+  if(prevMonth && [...monthSel.options].some(o=>o.value===prevMonth)) monthSel.value = prevMonth;
+
+  const catSel = document.getElementById('acoes-cat-select');
+  const prevCat = catSel.value;
+  catSel.innerHTML = '<option value="all">Todas as ações</option>' + Object.entries(ACAO_CATEGORIAS).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
+  if(prevCat && [...catSel.options].some(o=>o.value===prevCat)) catSel.value = prevCat;
+}
+function renderAcoesTable(){
+  const month = document.getElementById('acoes-month-select').value;
+  const cat = document.getElementById('acoes-cat-select').value;
+  const filtered = ACOES.filter(a=>acoesMatch(a, month, cat));
+  const rows = filtered.map(a=>{
+    const catInfo = ACAO_CATEGORIAS[a.categoria];
+    return `<tr>
+      <td>${acoesDateLabel(a.date)}</td>
+      <td><span class="badge ${catInfo.badge}">${catInfo.label}</span></td>
+      <td><strong>${esc(a.titulo)}</strong><br><span style="color:var(--ink-soft);font-size:.82rem;">${esc(a.desc)}</span>${acoesRenderDetalhes(a.detalhes)}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('acoes-table').innerHTML = `<thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="3" class="empty-state">Nenhuma ação encontrada para esse filtro.</td></tr>'}</tbody>`;
+  document.getElementById('acoes-count').textContent = `${filtered.length} de ${ACOES.length}`;
+}
+function renderAcoes(){
+  populateAcoesFiltros();
+  renderAcoesTable();
+  const monthSel = document.getElementById('acoes-month-select'), catSel = document.getElementById('acoes-cat-select');
+  if(!monthSel.dataset.wired){
+    monthSel.addEventListener('change', renderAcoesTable);
+    catSel.addEventListener('change', renderAcoesTable);
+    monthSel.dataset.wired = '1';
+  }
+}
+
 /* ---------------- store select + tabs wiring ---------------- */
 const storeSelectEl = document.getElementById('storeSelect');
 buildStoreSelect(storeSelectEl);
@@ -730,6 +836,7 @@ function renderAll(){
   try { renderParcial(); } catch(e){ console.error('renderParcial falhou:', e); }
   try { renderCancelMonthSeg(); renderCancelamentos(); } catch(e){ console.error('renderCancelamentos falhou:', e); }
   try { renderItensFilters(); renderItens(); } catch(e){ console.error('renderItens falhou:', e); }
+  try { renderAcoes(); } catch(e){ console.error('renderAcoes falhou:', e); }
 }
 renderAll();
 
