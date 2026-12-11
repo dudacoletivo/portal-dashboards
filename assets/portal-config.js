@@ -75,13 +75,12 @@ const PORTAL_CLIENTS = [
     passwordHash: 'e6143245ca1f9db2b0111b0aebb034a90ea43da6efbe670c9b5b4d0f55e6b48e'
   },
   {
-    // TODO: trocar passwordHash pela senha real assim que a Maria Eduarda passar.
     slug: 'pura',
     name: 'Pura Pizza & Pura Burguer',
     file: 'clientes/pura.html',
     color: '#1F5C3C',
     logo: 'assets/logos/pura.png',
-    passwordHash: '8b71a008bb3aa4f429e5fa9b1274d02cf6824d50952fb0e19be80b091bab2283'
+    passwordHash: '78f30c9df4392153069ae9a43f9de64c6f159236551b3b3363aa64bbdd14e39d'
   }
 ];
 
