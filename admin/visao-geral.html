@@ -315,7 +315,7 @@ if (!portalGetAdminSession()) {
         return { periodo: [mes, win].filter(Boolean).join(' · '), ...kpis3(list) };
       }
     },
-    'spesso': {
+    'bubbeleh': {
       closed: async (doc) => {
         clickTab(doc, '[data-tab="mesfechado"]');
         await sleep(80);
@@ -337,7 +337,6 @@ if (!portalGetAdminSession()) {
         return { periodo: [mes, win].filter(Boolean).join(' · '), ...kpis3(list) };
       }
     },
-    'bubbeleh': null, // definido abaixo (mesmo template da Spesso)
     'garami-kimura-ipoke': {
       closed: async (doc) => {
         clickTab(doc, '[data-tab="fechado"]');
@@ -483,8 +482,6 @@ if (!portalGetAdminSession()) {
       }
     }
   };
-  // bubbeleh usa exatamente os mesmos seletores de Delli (mesmo template-base).
-  BRANDS['bubbeleh'] = BRANDS['spesso'];
 
   // Tapí não tem o indicador "liveStatusPill" (arquitetura própria, sem assets/live-status-ui.js)
   // — pra esse cliente usamos só um timeout fixo generoso antes de ler, em vez de fazer polling

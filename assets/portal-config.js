@@ -11,14 +11,6 @@ const PORTAL_CLIENTS = [
     passwordHash: '6724ce288d8f10ae1dae28997d7778437a94ad62c16872ec084bd9683b9d7924'
   },
   {
-    slug: 'spesso',
-    name: 'Spesso',
-    file: 'clientes/spesso.html',
-    color: '#00498e',
-    logo: 'assets/logos/spesso.png',
-    passwordHash: '650e511a40711779f68667cce0dc1bcf82ea36c0bc17b29d34420dbd757f6857'
-  },
-  {
     slug: 'sunomono',
     name: 'Sunomono',
     file: 'clientes/sunomono.html',
