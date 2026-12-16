@@ -41,9 +41,14 @@
 
   // Cabeçalhos de mês nesta planilha vêm abreviados ("Jan", "Fev", ... "Nov/25*"), não por
   // extenso — por isso casa pelas 3 primeiras letras (sem acento). Usado nas colunas dos blocos
-  // "Métrica" de cada loja.
+  // "Métrica" de cada loja. "Nov/25"/"Dez/25" são o arranque do negócio (dados parciais por
+  // natureza) e usam a mesma abreviação de "Nov"/"Dez" de 2026 — como o dashboard não distingue
+  // ano dentro da chave de mês, aceitar essas colunas faria o valor de 2025 colidir com o de
+  // 2026 (e, se a planilha um dia ganhar colunas "Jan/27".."Dez/27" como a do Sunomono, faria
+  // esses placeholders vazios sobrescrever o fechamento real de 2026). Por isso são ignoradas.
   function monthKeyFor(header) {
     const h = stripAccents((header || '').trim().toUpperCase());
+    if (/\/25\*?$/.test(h) || /\/27$/.test(h)) return null;
     const abbr = h.slice(0, 3);
     return MONTH_ABBR_PT[abbr] || null;
   }
