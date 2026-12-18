@@ -169,6 +169,7 @@
   <button class="tab-btn" data-tab="invest">💰 Investimento</button>
   <button class="tab-btn" data-tab="parcial">🔍 Comparativo Parcial</button>
   <button class="tab-btn" data-tab="cancel">🚫 Cancelamentos</button>
+  <button class="tab-btn" data-tab="acoes">✅ Ações</button>
 </nav>
 
 <!-- ================= DASH — MÊS FECHADO ================= -->
@@ -366,6 +367,15 @@
     <p class="sub" style="margin-top:0;">Os 40 pedidos cancelados mais recentes da unidade selecionada.</p>
     <div class="table-wrap"><table id="cancelPedidosTable"></table></div>
   </div>
+</section>
+
+<!-- ================= AÇÕES ================= -->
+<section class="panel" id="panel-acoes">
+  <div class="card">
+    <h2 style="margin-top:0;font-size:16px;">Ações</h2>
+    <p class="sub">Registro das ações tomadas nas campanhas e no cadastro das lojas no iFood, por data — fica aqui como histórico de decisões, não vem da planilha.</p>
+  </div>
+  <div id="acoesList"></div>
 </section>
 
 <footer class="foot">Pura Pizza & Pura Burguer · Dashboard gerado a partir da planilha "Pura Pizza & Pura Burguer — Performance iFood Nov25-Dez26"</footer>
@@ -712,6 +722,31 @@ function svgGroupedBarChart(el, {labels, seriesA, seriesB, nameA, nameB, fmtKind
 function insightHtml(type, icon, text){
   return `<div class="insight ${type}"><span class="ico">${icon}</span><span>${text}</span></div>`;
 }
+
+/* ============ AÇÕES ============ */
+// Histórico de ações manuais (campanhas/cadastro no iFood) — não vem da planilha. Pra registrar
+// um novo dia, adiciona um item no topo de ACOES (mais recente primeiro).
+const ACOES = [
+  {
+    data: '2026-12-18',
+    itens: [
+      'Lance máximo em todas as pizzas',
+      'Cupom $12 Botafogo e Leblon pizza',
+      'Barra frete flexível p/ novos 4 a 6km pizza'
+    ]
+  }
+];
+function renderAcoes(){
+  const el = document.getElementById('acoesList');
+  if(!ACOES.length){ el.innerHTML = '<div class="card"><p class="sub">Nenhuma ação registrada ainda.</p></div>'; return; }
+  el.innerHTML = ACOES.map(dia=>{
+    const d = new Date(dia.data+'T00:00:00');
+    const dataFmt = d.toLocaleDateString('pt-BR', {day:'2-digit', month:'long', year:'numeric'});
+    const itens = dia.itens.map(i=>`<li>${esc(i)}</li>`).join('');
+    return `<div class="card"><div class="section-title" style="margin-top:0;">${esc(dataFmt)}</div><ul style="margin:0;padding-left:18px;line-height:1.7;">${itens}</ul></div>`;
+  }).join('');
+}
+renderAcoes();
 
 /* ============ TABS ============ */
 document.querySelectorAll('.tab-btn').forEach(btn=>{
