@@ -372,9 +372,28 @@
 <!-- ================= AÇÕES ================= -->
 <section class="panel" id="panel-acoes">
   <div class="card">
-    <h2 style="margin-top:0;font-size:16px;">Ações</h2>
+    <h2 style="margin-top:0;font-size:16px;">Filtros</h2>
+    <div class="filterbar">
+      <div class="filtergroup">
+        <label class="title">Mês</label>
+        <select id="acoesMesSelect"></select>
+      </div>
+      <div class="filtergroup">
+        <label class="title">Tipo de ajuste</label>
+        <select id="acoesTipoSelect"></select>
+      </div>
+      <div class="filtergroup">
+        <label class="title">Marca</label>
+        <select id="acoesMarcaSelect"></select>
+      </div>
+      <div class="filtergroup">
+        <label class="title">Unidade</label>
+        <select id="acoesUnidadeSelect"></select>
+      </div>
+    </div>
     <p class="sub">Registro das ações tomadas nas campanhas e no cadastro das lojas no iFood, por data — fica aqui como histórico de decisões, não vem da planilha.</p>
   </div>
+  <div id="acoesResult" class="sub" style="margin:0 2px 10px;"></div>
   <div id="acoesList"></div>
 </section>
 
@@ -725,27 +744,113 @@ function insightHtml(type, icon, text){
 
 /* ============ AÇÕES ============ */
 // Histórico de ações manuais (campanhas/cadastro no iFood) — não vem da planilha. Pra registrar
-// um novo dia, adiciona um item no topo de ACOES (mais recente primeiro).
+// um novo dia, adiciona um item no topo de ACOES (mais recente primeiro). "tipo" é cardapio,
+// anuncio ou alavanca; "marca" é pizza ou burguer; "unidades" usa os mesmos nomes de STORES.
 const ACOES = [
-  {
-    data: '2026-12-18',
-    itens: [
-      'Lance máximo em todas as pizzas',
-      'Cupom $12 Botafogo e Leblon pizza',
-      'Barra frete flexível p/ novos 4 a 6km pizza'
-    ]
-  }
+  { data: '2026-12-18', tipo: 'anuncio', marca: 'pizza',
+    unidades: ['Pura Pizza — Leblon', 'Pura Pizza — Barra', 'Pura Pizza — Botafogo'],
+    desc: 'Lance máximo de R$ 1,50 no ADS em todas as unidades de pizza.' },
+  { data: '2026-12-18', tipo: 'alavanca', marca: 'pizza',
+    unidades: ['Pura Pizza — Botafogo', 'Pura Pizza — Leblon'],
+    desc: 'Cupom de R$ 12 para novos clientes.' },
+  { data: '2026-12-18', tipo: 'alavanca', marca: 'pizza',
+    unidades: ['Pura Pizza — Barra'],
+    desc: 'Taxa grátis flexível para novos de 4 a 6km.' }
 ];
+const ACOES_TIPO_LABEL = { cardapio: 'Cardápio', anuncio: 'Anúncio', alavanca: 'Alavanca' };
+const ACOES_TIPO_COLOR = {
+  cardapio: { fg: '#8A5A00', bg: '#FCEFD2' },
+  anuncio:  { fg: '#1D4E8F', bg: '#E7F0FB' },
+  alavanca: { fg: 'var(--brand-dark)', bg: 'var(--brand-soft)' }
+};
+let acoesFiltro = { mes: 'todos', tipo: 'todos', marca: 'todos', unidade: 'todos' };
+
+function acoesMesKey(dataStr){ return dataStr.slice(0,7); }
+function acoesMesLabel(key){
+  const [ano, mes] = key.split('-');
+  const d = new Date(Number(ano), Number(mes)-1, 1);
+  const label = d.toLocaleDateString('pt-BR', {month:'long', year:'numeric'});
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+function acoesDataLabel(dataStr){
+  const d = new Date(dataStr+'T00:00:00');
+  return d.toLocaleDateString('pt-BR', {day:'2-digit', month:'long', year:'numeric'});
+}
+
+function populateAcoesFilters(){
+  const mesesPresentes = Array.from(new Set(ACOES.map(a=>acoesMesKey(a.data)))).sort();
+  const mesSel = document.getElementById('acoesMesSelect');
+  mesSel.innerHTML = ['<option value="todos">Todos os meses</option>']
+    .concat(mesesPresentes.map(k=>`<option value="${k}">${esc(acoesMesLabel(k))}</option>`)).join('');
+  mesSel.addEventListener('change', ()=>{ acoesFiltro.mes = mesSel.value; renderAcoes(); });
+
+  const tipoSel = document.getElementById('acoesTipoSelect');
+  tipoSel.innerHTML = ['<option value="todos">Todos os tipos</option>']
+    .concat(Object.keys(ACOES_TIPO_LABEL).map(k=>`<option value="${k}">${esc(ACOES_TIPO_LABEL[k])}</option>`)).join('');
+  tipoSel.addEventListener('change', ()=>{ acoesFiltro.tipo = tipoSel.value; renderAcoes(); });
+
+  const marcaSel = document.getElementById('acoesMarcaSelect');
+  marcaSel.innerHTML = '<option value="todos">Todas as marcas</option><option value="pizza">Pura Pizza</option><option value="burguer">Pura Burguer</option>';
+  marcaSel.addEventListener('change', ()=>{ acoesFiltro.marca = marcaSel.value; renderAcoes(); });
+
+  const unidadeSel = document.getElementById('acoesUnidadeSelect');
+  unidadeSel.innerHTML = ['<option value="todos">Todas as unidades</option>']
+    .concat(STORE_IDS.map(id=>`<option value="${esc(STORES[id].label)}">${esc(STORES[id].label.replace('Pura ',''))}</option>`)).join('');
+  unidadeSel.addEventListener('change', ()=>{ acoesFiltro.unidade = unidadeSel.value; renderAcoes(); });
+}
+
 function renderAcoes(){
+  const f = acoesFiltro;
+  const filtradas = ACOES.filter(a=>{
+    if(f.mes!=='todos' && acoesMesKey(a.data)!==f.mes) return false;
+    if(f.tipo!=='todos' && a.tipo!==f.tipo) return false;
+    if(f.marca!=='todos' && a.marca!==f.marca) return false;
+    if(f.unidade!=='todos' && !a.unidades.includes(f.unidade)) return false;
+    return true;
+  });
+
+  document.getElementById('acoesResult').textContent =
+    filtradas.length + (filtradas.length===1 ? ' ação encontrada' : ' ações encontradas');
+
   const el = document.getElementById('acoesList');
-  if(!ACOES.length){ el.innerHTML = '<div class="card"><p class="sub">Nenhuma ação registrada ainda.</p></div>'; return; }
-  el.innerHTML = ACOES.map(dia=>{
-    const d = new Date(dia.data+'T00:00:00');
-    const dataFmt = d.toLocaleDateString('pt-BR', {day:'2-digit', month:'long', year:'numeric'});
-    const itens = dia.itens.map(i=>`<li>${esc(i)}</li>`).join('');
-    return `<div class="card"><div class="section-title" style="margin-top:0;">${esc(dataFmt)}</div><ul style="margin:0;padding-left:18px;line-height:1.7;">${itens}</ul></div>`;
+  if(!filtradas.length){
+    el.innerHTML = '<div class="card" style="text-align:center;color:var(--ink-soft);">Nenhuma ação encontrada para esse filtro.</div>';
+    return;
+  }
+
+  const porData = {};
+  filtradas.forEach(a=>{ (porData[a.data] = porData[a.data] || []).push(a); });
+  const datas = Object.keys(porData).sort().reverse();
+
+  el.innerHTML = datas.map(data=>{
+    const itens = porData[data];
+    const cards = itens.map(a=>{
+      const cor = ACOES_TIPO_COLOR[a.tipo];
+      const marcaLabel = a.marca==='pizza' ? 'Pura Pizza' : 'Pura Burguer';
+      const chips = a.unidades.map(u=>`<span style="font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:7px;background:#F8F5EF;border:1px solid var(--border);color:var(--ink-soft);">${esc(u)}</span>`).join('');
+      return `<div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;display:flex;gap:16px;align-items:flex-start;margin-bottom:10px;">
+        <div style="width:3px;align-self:stretch;border-radius:3px;background:${cor.fg};flex-shrink:0;"></div>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <span class="tag" style="background:${cor.bg};color:${cor.fg};">${esc(ACOES_TIPO_LABEL[a.tipo])}</span>
+            <span class="tag">${esc(marcaLabel)}</span>
+          </div>
+          <div style="font-size:14.5px;line-height:1.5;color:var(--ink);">${esc(a.desc)}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">${chips}</div>
+        </div>
+      </div>`;
+    }).join('');
+    return `<div style="margin-bottom:24px;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+        <div style="font-size:14.5px;font-weight:800;color:var(--ink);">${esc(acoesDataLabel(data))}</div>
+        <div style="flex:1;height:1px;background:var(--border);"></div>
+        <div style="font-size:12px;color:var(--ink-soft);">${itens.length}${itens.length===1?' ação':' ações'}</div>
+      </div>
+      ${cards}
+    </div>`;
   }).join('');
 }
+populateAcoesFilters();
 renderAcoes();
 
 /* ============ TABS ============ */
