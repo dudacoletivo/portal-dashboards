@@ -279,15 +279,15 @@
   <section class="tabpanel" id="tab-parcial">
     <div class="panel">
       <h2>Filtros</h2>
-      <p class="sub">Compare o acumulado de um mês contra o outro, no mesmo corte de dias.</p>
+      <p class="sub">Acumulado do mês escolhido, no corte de dias selecionado — comparado automaticamente com o mesmo corte do mês anterior.</p>
       <div class="filterbar">
         <div class="filtergroup">
           <label class="title">Loja</label>
           <div class="chipset" id="dpLojaChips"></div>
         </div>
         <div class="filtergroup">
-          <label class="title">Comparar</label>
-          <div class="chipset" id="dpParChips"></div>
+          <label class="title">Mês</label>
+          <div class="chipset" id="dpMesChips"></div>
         </div>
         <div class="filtergroup">
           <label class="title">Corte (dias)</label>
@@ -1151,11 +1151,26 @@ try { renderMesFechado(); } catch(e) { console.error('renderMesFechado failed:',
 // DASH — PARCIAL
 // ============================================================
 let dpLoja = 'REDE';
-let dpPair = null; // ex.: "JUNHO_JULHO" — sincronizado em renderParcial() com o par de meses mais recente
-let dpCorte = null; // sincronizado em renderParcial() com o corte mais recente disponível para o par
+let dpMonth = null; // sincronizado em renderParcial() com o mês mais recente disponível no corte escolhido
+let dpCorte = null; // sincronizado em renderParcial() com o corte mais recente que tem algum dado
 let dpIndicator = 'VENDAS';
 let dpChart;
 const CORTES_ALL = ['01-07','01-14','01-21','01-28'];
+
+// Meses que têm dado cumulativo de verdade (não null — a planilha mantém a chave do mês mesmo
+// quando o corte ainda não aconteceu nele) pra um corte específico. O mês anterior, pra
+// comparação, é sempre o anterior nessa mesma lista (não precisa de um par escolhido à mão).
+function monthsForCorte(corte){
+  const months = new Set();
+  const sampleStore = STORES[0];
+  const obj = CUM[sampleStore]?.['VENDAS']?.[corte] || {};
+  Object.keys(obj).forEach(m=>{ if(obj[m]!==null && obj[m]!==undefined) months.add(m); });
+  return MONTH_ORDER.filter(m=>months.has(m));
+}
+// Cortes que têm pelo menos 1 mês com dado cumulativo de verdade.
+function cortesWithAnyData(){
+  return CORTES_ALL.filter(c=> monthsForCorte(c).length>0);
+}
 
 function cortesForPair(pair){
   const [prevKey, curKey] = pair.split('_');
@@ -1167,10 +1182,9 @@ function cortesForPair(pair){
   });
 }
 
-// Opções de "mês x mês" pro seletor da Parcial e do Comparativo 7 dias — derivadas dos meses
-// que realmente têm dado na planilha (em vez de fixas tipo "Junho x Julho"), pra não precisar
-// editar o código toda vez que passa um mês. MONTH_ORDER já foi declarado acima, junto com
-// availableClosedMonths().
+// Opções de "mês x mês" pro seletor do Comparativo 7 dias — derivadas dos meses que realmente
+// têm dado na planilha (em vez de fixas tipo "Junho x Julho"), pra não precisar editar o código
+// toda vez que passa um mês. MONTH_ORDER já foi declarado acima, junto com availableClosedMonths().
 function availableCumMonths(){
   const months = new Set();
   const sampleStore = STORES[0];
@@ -1191,41 +1205,51 @@ function availableMonthPairs(){
 }
 
 function renderParcial(){
-  // Como a planilha ganha meses novos com o tempo, "mês x mês" e "corte (dias)" não podem ficar
-  // travados num par/corte fixo — se o selecionado não existir mais nas opções disponíveis (ou
-  // ainda não tiver sido escolhido), cai pro mais recente, igual ao "Comparativo Parcial" do Pura.
-  const pairs = availableMonthPairs();
-  if(!dpPair || !pairs.some(p=>p.value===dpPair)) dpPair = pairs.length ? pairs[pairs.length-1].value : null;
+  // Como a planilha ganha meses novos com o tempo, "corte (dias)" e "mês" não podem ficar travados
+  // num valor fixo — se o selecionado não existir mais nas opções disponíveis (ou ainda não tiver
+  // sido escolhido), cai pro mais recente, igual ao "Comparativo Parcial" do Pura. O mês anterior,
+  // pra comparação, é sempre o anterior ao escolhido na lista de meses com dado nesse corte.
+  const cortes = cortesWithAnyData();
+  if(!dpCorte || !cortes.includes(dpCorte)) dpCorte = cortes.length ? cortes[cortes.length-1] : null;
 
   renderPillGroup('dpLojaChips', STORE_SCOPE_OPTIONS, dpLoja, (v)=>{ dpLoja=v; renderParcial(); }, true);
-  renderPillGroup('dpParChips', pairs, dpPair, (v)=>{
-    dpPair=v;
-    const cortes = cortesForPair(v);
-    if(!dpCorte || !cortes.includes(dpCorte)) dpCorte = cortes[cortes.length-1];
+  renderPillGroup('dpCorteChips', cortes.map(c=>({value:c,label:c})), dpCorte, (v)=>{
+    dpCorte=v;
+    const months = monthsForCorte(v);
+    if(!dpMonth || !months.includes(dpMonth)) dpMonth = months[months.length-1];
     renderParcial();
   });
 
-  if(!dpPair){
+  if(!dpCorte){
     document.getElementById('dpKpiSub').textContent = '';
-    renderInsightBox('dpInsights', [{type:'neutral', ic:'ℹ️', text:'Ainda não há 2 meses para comparar.'}]);
+    renderInsightBox('dpInsights', [{type:'neutral', ic:'ℹ️', text:'Ainda não há dado parcial na planilha.'}]);
     document.getElementById('dpKpiGrid').innerHTML = '';
-    document.getElementById('dpCorteChips').innerHTML = '';
+    document.getElementById('dpMesChips').innerHTML = '';
     return;
   }
 
-  const cortes = cortesForPair(dpPair);
-  if(!dpCorte || !cortes.includes(dpCorte)) dpCorte = cortes[cortes.length-1];
-  renderPillGroup('dpCorteChips', cortes.map(c=>({value:c,label:c})), dpCorte, (v)=>{ dpCorte=v; renderParcial(); });
+  const months = monthsForCorte(dpCorte);
+  if(!dpMonth || !months.includes(dpMonth)) dpMonth = months.length ? months[months.length-1] : null;
+  renderPillGroup('dpMesChips', months.map(m=>({value:m,label:m.charAt(0)+m.slice(1).toLowerCase()})), dpMonth, (v)=>{ dpMonth=v; renderParcial(); });
   buildIndicatorSelect(document.getElementById('dpIndicatorSelect'), dpIndicator, (v)=>{ dpIndicator=v; renderParcial(); }, CORE_METRICS_PARTIAL);
 
-  const [prevKey, curKey] = dpPair.split('_');
+  if(!dpMonth){
+    document.getElementById('dpKpiSub').textContent = '';
+    renderInsightBox('dpInsights', [{type:'neutral', ic:'ℹ️', text:'Ainda não há dado parcial na planilha para este corte.'}]);
+    document.getElementById('dpKpiGrid').innerHTML = '';
+    return;
+  }
+
+  const idx = months.indexOf(dpMonth);
+  const curKey = dpMonth;
+  const prevKey = idx>0 ? months[idx-1] : null;
+  const curLabel = curKey.charAt(0)+curKey.slice(1).toLowerCase();
+  const prevLabel = prevKey ? prevKey.charAt(0)+prevKey.slice(1).toLowerCase() : null;
   const scopeLabel = dpLoja==='REDE' ? 'a rede toda' : storeLabel(dpLoja);
-  document.getElementById('dpKpiSub').textContent = `${scopeLabel} — corte ${dpCorte} de ${curKey.charAt(0)+curKey.slice(1).toLowerCase()} vs ${prevKey.charAt(0)+prevKey.slice(1).toLowerCase()}`;
+  document.getElementById('dpKpiSub').textContent = `${scopeLabel} — corte ${dpCorte} de ${curLabel}` + (prevLabel ? ` vs ${prevLabel}` : '');
 
   const metricsArr = buildMetricComparison((k,monthKey)=> getCumCore(k, dpCorte, monthKey, dpLoja), curKey, prevKey, CORE_METRICS_PARTIAL);
-  const dpCurLabel = curKey.charAt(0)+curKey.slice(1).toLowerCase();
-  const dpPrevLabel = prevKey.charAt(0)+prevKey.slice(1).toLowerCase();
-  const dpPeriodPhrase = `no corte ${dpCorte}, de ${dpPrevLabel} para ${dpCurLabel}`;
+  const dpPeriodPhrase = prevLabel ? `no corte ${dpCorte}, de ${prevLabel} para ${curLabel}` : `no corte ${dpCorte} de ${curLabel}`;
   renderInsightBox('dpInsights', generateInsights(metricsArr, dpPeriodPhrase));
 
   const grid = document.getElementById('dpKpiGrid');
@@ -1238,13 +1262,14 @@ function renderParcial(){
 
   document.getElementById('dpChartLabel').textContent = CORE_BY_KEY_PARTIAL[dpIndicator].label + (dpLoja==='REDE' ? ' — Rede toda' : ' — '+storeLabel(dpLoja));
   const curData = cortes.map(c=> getCumCore(dpIndicator, c, curKey, dpLoja));
-  const prevData = cortes.map(c=> getCumCore(dpIndicator, c, prevKey, dpLoja));
+  const chartSeries = [{ label: curLabel, data: curData, color:'#EF6A2F' }];
+  if(prevKey){
+    const prevData = cortes.map(c=> getCumCore(dpIndicator, c, prevKey, dpLoja));
+    chartSeries.unshift({ label: prevLabel, data: prevData, color:'#8A8378', dashed:true });
+  }
   document.getElementById('dpChart').innerHTML = svgLineChart({
     labels: cortes,
-    series: [
-      { label: prevKey.charAt(0)+prevKey.slice(1).toLowerCase(), data: prevData, color:'#8A8378', dashed:true },
-      { label: curKey.charAt(0)+curKey.slice(1).toLowerCase(), data: curData, color:'#EF6A2F' },
-    ],
+    series: chartSeries,
     valueFormatter: (v)=> fmtByType(v, CORE_BY_KEY_PARTIAL[dpIndicator].type),
     axisFormatter: (v)=> fmtCompact(v, CORE_BY_KEY_PARTIAL[dpIndicator].type),
   });
@@ -1256,7 +1281,7 @@ function renderParcial(){
   const dpMetaCur = CORE_BY_KEY_PARTIAL[dpIndicator];
   if(dpLoja==='REDE'){
     dpSecTitleEl.textContent = `${dpMetaCur.label} por loja`;
-    dpSecSubEl.textContent = `Corte ${dpCorte} — ${curKey.charAt(0)+curKey.slice(1).toLowerCase()}`;
+    dpSecSubEl.textContent = `Corte ${dpCorte} — ${curLabel}`;
     const storeVals = STORES.map(s=> getCumCore(dpIndicator, dpCorte, curKey, s));
     dpSecChartEl.innerHTML = svgBarChart({
       labels: STORES.map(storeLabel),
@@ -1264,21 +1289,25 @@ function renderParcial(){
       valueFormatter: (v)=> fmtByType(v, dpMetaCur.type),
       axisFormatter: (v)=> fmtCompact(v, dpMetaCur.type),
     });
-  } else {
+  } else if(prevKey){
     dpSecTitleEl.textContent = 'Corte atual × mesmo corte do mês anterior';
-    dpSecSubEl.textContent = `${prevKey.charAt(0)+prevKey.slice(1).toLowerCase()} × ${curKey.charAt(0)+curKey.slice(1).toLowerCase()} — ${dpMetaCur.label} (${dpCorte})`;
+    dpSecSubEl.textContent = `${prevLabel} × ${curLabel} — ${dpMetaCur.label} (${dpCorte})`;
     const curV = getCumCore(dpIndicator, dpCorte, curKey, dpLoja);
     const prevV = getCumCore(dpIndicator, dpCorte, prevKey, dpLoja);
     dpSecChartEl.innerHTML = svgBarChart({
-      labels: [prevKey.charAt(0)+prevKey.slice(1).toLowerCase(), curKey.charAt(0)+curKey.slice(1).toLowerCase()],
+      labels: [prevLabel, curLabel],
       series: [{ label: dpMetaCur.label, data: [prevV, curV], color:'#EF6A2F', colors:['#F6D9B8','#EF6A2F'] }],
       valueFormatter: (v)=> fmtByType(v, dpMetaCur.type),
       axisFormatter: (v)=> fmtCompact(v, dpMetaCur.type),
     });
+  } else {
+    dpSecTitleEl.textContent = 'Corte atual × mesmo corte do mês anterior';
+    dpSecSubEl.textContent = 'Sem mês anterior para comparar';
+    dpSecChartEl.innerHTML = '<p class="sub">Sem dados suficientes.</p>';
   }
 
   const table = document.getElementById('dpCompareTable');
-  table.innerHTML = `<thead><tr><th>Indicador</th><th>${prevKey.charAt(0)+prevKey.slice(1).toLowerCase()} (${dpCorte})</th><th>${curKey.charAt(0)+curKey.slice(1).toLowerCase()} (${dpCorte})</th><th>Variação</th></tr></thead>
+  table.innerHTML = `<thead><tr><th>Indicador</th><th>${prevLabel ? `${prevLabel} (${dpCorte})` : '—'}</th><th>${curLabel} (${dpCorte})</th><th>Variação</th></tr></thead>
     <tbody>${metricsArr.map(m=>`<tr><td><b>${m.label}</b></td><td>${fmtByType(m.prev,m.type)}</td><td>${fmtByType(m.cur,m.type)}</td><td>${arrowSpan(m.delta,m.better)}</td></tr>`).join('')}</tbody>`;
 
   const rankPanel = document.getElementById('dpRankingPanel');
