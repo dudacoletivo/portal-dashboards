@@ -1151,8 +1151,8 @@ try { renderMesFechado(); } catch(e) { console.error('renderMesFechado failed:',
 // DASH — PARCIAL
 // ============================================================
 let dpLoja = 'REDE';
-let dpPair = 'JUNHO_JULHO'; // MAIO_JUNHO | JUNHO_JULHO
-let dpCorte = '01-28';
+let dpPair = null; // ex.: "JUNHO_JULHO" — sincronizado em renderParcial() com o par de meses mais recente
+let dpCorte = null; // sincronizado em renderParcial() com o corte mais recente disponível para o par
 let dpIndicator = 'VENDAS';
 let dpChart;
 const CORTES_ALL = ['01-07','01-14','01-21','01-28'];
@@ -1191,15 +1191,30 @@ function availableMonthPairs(){
 }
 
 function renderParcial(){
+  // Como a planilha ganha meses novos com o tempo, "mês x mês" e "corte (dias)" não podem ficar
+  // travados num par/corte fixo — se o selecionado não existir mais nas opções disponíveis (ou
+  // ainda não tiver sido escolhido), cai pro mais recente, igual ao "Comparativo Parcial" do Pura.
+  const pairs = availableMonthPairs();
+  if(!dpPair || !pairs.some(p=>p.value===dpPair)) dpPair = pairs.length ? pairs[pairs.length-1].value : null;
+
   renderPillGroup('dpLojaChips', STORE_SCOPE_OPTIONS, dpLoja, (v)=>{ dpLoja=v; renderParcial(); }, true);
-  renderPillGroup('dpParChips', availableMonthPairs(), dpPair, (v)=>{
+  renderPillGroup('dpParChips', pairs, dpPair, (v)=>{
     dpPair=v;
     const cortes = cortesForPair(v);
-    if(!cortes.includes(dpCorte)) dpCorte = cortes[cortes.length-1];
+    if(!dpCorte || !cortes.includes(dpCorte)) dpCorte = cortes[cortes.length-1];
     renderParcial();
   });
+
+  if(!dpPair){
+    document.getElementById('dpKpiSub').textContent = '';
+    renderInsightBox('dpInsights', [{type:'neutral', ic:'ℹ️', text:'Ainda não há 2 meses para comparar.'}]);
+    document.getElementById('dpKpiGrid').innerHTML = '';
+    document.getElementById('dpCorteChips').innerHTML = '';
+    return;
+  }
+
   const cortes = cortesForPair(dpPair);
-  if(!cortes.includes(dpCorte)) dpCorte = cortes[cortes.length-1];
+  if(!dpCorte || !cortes.includes(dpCorte)) dpCorte = cortes[cortes.length-1];
   renderPillGroup('dpCorteChips', cortes.map(c=>({value:c,label:c})), dpCorte, (v)=>{ dpCorte=v; renderParcial(); });
   buildIndicatorSelect(document.getElementById('dpIndicatorSelect'), dpIndicator, (v)=>{ dpIndicator=v; renderParcial(); }, CORE_METRICS_PARTIAL);
 
